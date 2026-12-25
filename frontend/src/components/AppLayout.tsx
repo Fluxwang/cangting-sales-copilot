@@ -5,7 +5,7 @@ import panelOpenIcon from '../assets/panel-right-open.svg'
 import sparkleIcon from '../assets/sparkle-chrome-sm.svg'
 import { AssistantSidebar } from './AssistantSidebar'
 import { OverlayProvider, useOverlay } from './overlay'
-import { cx } from './ui'
+import { Button, cx } from './ui'
 
 export function AppLayout() {
   const { projectId = '' } = useParams()
@@ -23,6 +23,7 @@ export function AppLayout() {
           <main className="min-h-0 flex-1 overflow-y-auto">
             <Outlet />
           </main>
+          <ResumeBar />
         </div>
         <AssistantSidebar
           projectId={projectId}
@@ -31,6 +32,18 @@ export function AppLayout() {
         />
       </div>
     </OverlayProvider>
+  )
+}
+
+/** 占自己的一行，不浮在页面上，避免盖住助手的发送按钮 */
+function ResumeBar() {
+  const { resumeEditor } = useOverlay()
+  if (!resumeEditor) return null
+  return (
+    <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-card px-6 py-2">
+      <span className="text-sub">外发内容还没关闭</span>
+      <Button size="md" variant="primary" onClick={resumeEditor}>返回外发内容</Button>
+    </div>
   )
 }
 

@@ -60,6 +60,7 @@ def test_curated_red_lines_and_drafts_match_source_and_recipient(tmp_path):
         board = client.get(f'{PROJECT}/people').json()
         assert [person['name'] for person in board['people']] == ['袁工', '贺旭', '许嘉禾']
         assert [person['route'] for person in board['people']] == ['direct_yuan', 'to_hexu', None]
+        assert board['people'][0]['redLines'] == rules
         sample = client.get('/api/drafts/sample').json()
         purchase = client.get('/api/drafts/s2-quote').json()
         assert sample['route'] == 'via_hexu' and '样例' in sample['content']

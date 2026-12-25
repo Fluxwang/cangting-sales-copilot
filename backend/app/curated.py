@@ -50,7 +50,7 @@ def build_curated(materials: Materials):
         'statusNote': None,
         'alerts': [
             dict(id='scope', tag=tag('范围与报价更新'), text='只看望桐桥 7 号墩，南渡桥未列入。原 6.8 万是两桥口头估算且未含差旅，需重算单桥含差旅价。', sources=refs('card-estimate', 'rec1-0046', 'rec1-0312', 'memo-6', 'wx-1346')),
-            dict(id='drawing', tag=tag('现场注意点', 'warn'), text='群文件《最终确认版二》第 17 页平面图印反，样页需校正方位。', sources=refs('rec1-0130', 'memo-1', 'rec2-0008')),
+            dict(id='drawing', tag=tag('现场注意点', 'warn'), text='袁工指出平面图印反了，样页需校正方位。推断：指群文件《最终确认版二》第 17 页。', sources=refs('rec1-0130', 'memo-1', 'rec2-0008')),
         ],
         'trackHint': '巡查服务与购机报价分开发',
         'tracks': [
@@ -92,7 +92,7 @@ def build_curated(materials: Materials):
     drafts = {
         'rnd': dict(title='发给研发的草稿', route=None, content='研发同事好，望桐桥 7 号墩样页周一 17:00 前要先经贺旭转交。想确认标准包能否从样页照片直接跳到原视频对应秒数。如果暂不支持，麻烦帮忙确认样页能用什么方式实现。'),
         'pricing': dict(title='发给商务闫姐的草稿', route=None, content='闫姐，之前 6.8 万是两座桥的口头估算，没含差旅。现在只看望桐桥 7 号墩，麻烦帮我重算一版单桥含差旅的巡查报价。'),
-        'sample': dict(title='望桐桥样页说明', route='via_hexu', content='贺工，望桐桥 7 号墩的一页样例请您转给袁工，供周二例会查看。样例使用其他场景的影像演示索引方式，表头沿用小许的 7 列，可从目录对应到原视频时间点。图纸第 17 页的方位校正会在备注中说明。'),
+        'sample': dict(title='望桐桥样页说明', route='via_hexu', content='贺工，望桐桥 7 号墩的一页样例请您转给袁工，供周二例会查看。样例使用其他场景的影像演示索引方式，表头沿用小许的 7 列，可从目录对应到原视频时间点。平面图印反的问题，样页里会把方位转正。'),
         's2-quote': dict(title='给贺旭的购机报价说明', route='to_hexu', content='贺工，您要的汐眼 S2 购机报价会以沅砺为抬头单独发给您。请把要加的配件发我，确认后我把标准包和选配分别列清楚。'),
     }
     for draft_id, draft in drafts.items():
@@ -115,7 +115,7 @@ def build_curated(materials: Materials):
                 summary='按次买巡查服务，检测另签。袁工知道贺旭在问购机，也同意贺旭派人跟着学。',
                 sources=refs('rec2-0133', 'rec2-0158'),
                 painPoint=dict(text='去年影像难定位，检测混入巡查也曾拖延盖章。', sources=refs('rec1-0140', 'rec2-0133')),
-                redLines=[red_lines[rule_id] for rule_id in ('inspection', 'entry', 'originals')],
+                redLines=list(red_lines.values()),
                 opening=dict(title='样页沟通开场建议', text='袁工您好，望桐桥 7 号墩的样页会标明「样例」，目录可对应到原视频时间点。'),
             ),
             dict(

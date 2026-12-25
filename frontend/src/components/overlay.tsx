@@ -16,6 +16,8 @@ interface Overlay {
   openSource: (id: string, anchor: DOMRect) => void
   openDraft: (id: string) => void
   compose: (route?: OutboundRoute, content?: string) => void
+  /** 外发内容被收起时非 null，调用后回到原来的编辑界面 */
+  resumeEditor: (() => void) | null
   copy: (text: string, message?: string) => Promise<void>
   toast: (message: string) => void
 }
@@ -32,6 +34,8 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   const [source, setSource] = useState<{ id: string; anchor: DOMRect } | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [suspended, setSuspended] = useState(false)
+  // 作为弹窗的 key：每次新开外发内容都换一个，避免沿用上一份的文字和去向
+  const [session, setSession] = useState(0)
   const [message, setMessage] = useState('')
   const timer = useRef(0)
 
@@ -65,14 +69,20 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
 
   const openEditor = (next: Editor) => {
     setSource(null)
+    const resuming = editor && 'id' in editor && 'id' in next && editor.id === next.id
+    if (!resuming) {
+      if (editor && !window.confirm('放弃正在编辑的外发内容，重新开始？')) return
+      setEditor(next)
+      setSession((current) => current + 1)
+    }
     setSuspended(false)
-    setEditor(next)
   }
 
   const value: Overlay = {
     openSource: (id, anchor) => setSource({ id, anchor }),
     openDraft: (id) => openEditor({ id }),
     compose: (route = 'via_hexu', content = '') => openEditor({ route, content }),
+    resumeEditor: editor && suspended ? () => setSuspended(false) : null,
     copy,
     toast,
   }
@@ -81,12 +91,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     <OverlayContext value={value}>
       {children}
       {editor && (
-        <DraftModal key={'id' in editor ? editor.id : 'new'} editor={editor} hidden={suspended} onClose={() => setEditor(null)} />
-      )}
-      {editor && suspended && (
-        <div className="fixed right-6 bottom-6 z-30">
-          <Button variant="primary" onClick={() => setSuspended(false)}>返回外发内容</Button>
-        </div>
+        <DraftModal key={session} editor={editor} hidden={suspended} onClose={() => setEditor(null)} />
       )}
       {source && (
         <SourcePopover
