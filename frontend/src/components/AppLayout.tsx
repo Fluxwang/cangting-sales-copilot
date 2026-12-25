@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
 import { useMe, useProjects, useResetDemo } from '../api/hooks'
-import panelOpenIcon from '../assets/panel-right-open.svg'
-import sparkleIcon from '../assets/sparkle-chrome-sm.svg'
 import { AssistantSidebar } from './AssistantSidebar'
+import { AssistantToggle } from './AssistantToggle'
 import { OverlayProvider, useOverlay } from './overlay'
 import { Button, cx } from './ui'
 
@@ -14,6 +13,7 @@ export function AppLayout() {
   const [isDocked, setIsDocked] = useState(() => window.matchMedia(DOCKED_QUERY).matches)
   const [assistantOpen, setAssistantOpen] = useState(() => window.matchMedia(DOCKED_QUERY).matches)
   const expandBtnRef = useRef<HTMLButtonElement>(null)
+  const collapseBtnRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const mq = window.matchMedia(DOCKED_QUERY)
@@ -24,6 +24,12 @@ export function AppLayout() {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+
+  // 展开和收起后把键盘焦点交给另一侧的同位置按钮
+  const handleExpand = () => {
+    setAssistantOpen(true)
+    requestAnimationFrame(() => collapseBtnRef.current?.focus({ preventScroll: true }))
+  }
 
   const handleCollapse = useCallback(() => {
     setAssistantOpen(false)
@@ -42,7 +48,7 @@ export function AppLayout() {
             projectId={projectId}
             assistantOpen={assistantOpen}
             expandBtnRef={expandBtnRef}
-            onExpandAssistant={() => setAssistantOpen(true)}
+            onExpandAssistant={handleExpand}
           />
           <main className="@container/main min-h-0 flex-1 overflow-y-auto">
             <Outlet />
@@ -53,6 +59,7 @@ export function AppLayout() {
           projectId={projectId}
           open={assistantOpen}
           docked={isDocked}
+          collapseBtnRef={collapseBtnRef}
           onCollapse={handleCollapse}
         />
       </div>
@@ -139,19 +146,7 @@ function Header({ projectId, assistantOpen, expandBtnRef, onExpandAssistant }: {
         >
           重置演示
         </button>
-        {!assistantOpen && (
-          <button
-            ref={expandBtnRef}
-            type="button"
-            aria-expanded={false}
-            onClick={onExpandAssistant}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-chrome-raised px-2.5 text-xs/[17px] font-medium whitespace-nowrap text-chrome-text hover:bg-brand"
-          >
-            <img src={sparkleIcon} alt="" className="shrink-0" />
-            展开 AI 助手
-            <img src={panelOpenIcon} alt="" className="shrink-0" />
-          </button>
-        )}
+        {!assistantOpen && <AssistantToggle ref={expandBtnRef} open={false} onClick={onExpandAssistant} />}
       </div>
     </header>
   )

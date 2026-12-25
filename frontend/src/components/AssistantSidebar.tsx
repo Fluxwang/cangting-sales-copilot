@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
-import panelCloseIcon from '../assets/panel-right-close.svg'
 import sparkleIcon from '../assets/sparkle-chrome.svg'
+import { AssistantToggle } from './AssistantToggle'
 import { SourceChips, useOverlay } from './overlay'
 import { Button, cx, Query } from './ui'
 
@@ -12,10 +12,11 @@ const SHORTCUTS = [
   { label: '对比 12/14 旧项目卡' },
 ]
 
-export function AssistantSidebar({ projectId, open, docked, onCollapse }: {
+export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCollapse }: {
   projectId: string
   open: boolean
   docked: boolean
+  collapseBtnRef: Ref<HTMLButtonElement>
   onCollapse: () => void
 }) {
   const thread = useThread(projectId)
@@ -64,7 +65,7 @@ export function AssistantSidebar({ projectId, open, docked, onCollapse }: {
         aria-hidden={!open || undefined}
         className={docked
           ? cx(
-            'h-full shrink-0 overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none',
+            'flex h-full shrink-0 justify-end overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none',
             open ? 'w-[350px] min-[1440px]:w-[380px]' : 'w-0',
           )
           : cx(
@@ -72,18 +73,10 @@ export function AssistantSidebar({ projectId, open, docked, onCollapse }: {
             open ? 'translate-x-0' : 'translate-x-full',
           )}
       >
-        <div className={docked ? 'flex h-full w-[350px] flex-col bg-card min-[1440px]:w-[380px]' : 'flex h-full w-full flex-col bg-card'}>
+        <div className={docked ? 'flex h-full w-[350px] shrink-0 flex-col bg-card min-[1440px]:w-[380px]' : 'flex h-full w-full flex-col bg-card'}>
           <header className="flex h-14 shrink-0 items-center justify-between bg-chrome pr-5 pl-4">
             <h2 className="flex items-center gap-1.5 text-sm/5 font-bold text-chrome-text"><img src={sparkleIcon} alt="" />AI 销售助手</h2>
-            <button
-              type="button"
-              aria-expanded
-              aria-label="收起 AI 助手"
-              onClick={onCollapse}
-              className="flex h-6 items-center gap-[5px] rounded-[5px] bg-chrome-raised px-2 text-[11px]/4 font-medium text-chrome-text hover:bg-brand"
-            >
-              <img src={panelCloseIcon} alt="" />收起
-            </button>
+            <AssistantToggle ref={collapseBtnRef} open onClick={onCollapse} />
           </header>
 
           <div ref={list} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto border-l border-line p-4" aria-live="polite">
