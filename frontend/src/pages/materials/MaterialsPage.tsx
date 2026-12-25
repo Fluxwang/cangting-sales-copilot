@@ -16,7 +16,7 @@ export function MaterialsPage() {
   const query = useMaterials(projectId)
 
   return (
-    <PageContainer size="reading" className="flex min-h-full flex-col gap-3.5 px-5 pt-4.5 pb-5 @[1160px]/main:px-6">
+    <PageContainer className="flex min-h-full flex-col gap-3.5 px-5 pt-4.5 pb-5 @[960px]/main:px-6">
       <Query query={query}>
         {(list) => (
           <>

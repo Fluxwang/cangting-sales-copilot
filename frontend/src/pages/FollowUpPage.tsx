@@ -13,7 +13,6 @@ export function FollowUpPage() {
 
   return (
     <PageContainer
-      size="wide"
       className="flex min-h-full flex-col gap-4 px-5 py-4.5 @[960px]/main:flex-row @[960px]/main:items-stretch @[960px]/main:gap-5 @[960px]/main:px-6 @[960px]/main:py-5"
     >
       <div className="@container/overview min-w-0 flex-1 space-y-4">

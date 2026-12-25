@@ -11,7 +11,7 @@ export function PeoplePage() {
   const { projectId = '' } = useParams()
   const query = usePeople(projectId)
   return (
-    <PageContainer size="wide" className="px-5 pt-4.5 pb-5 @[1160px]/main:px-6">
+    <PageContainer className="px-5 pt-4.5 pb-5 @[960px]/main:px-6">
       <Query query={query}>{(board) => <Board board={board} />}</Query>
     </PageContainer>
   )
