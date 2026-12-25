@@ -2,6 +2,23 @@
 
 澜析帮助销售林可跟进北洄河桥梁巡查项目。
 
+## 从源码启动
+
+需要 Node.js 24、pnpm、Python 3.13 和 uv。在仓库根目录先安装前端依赖并构建页面：
+
+```bash
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+```
+
+从仓库根目录启动服务，然后打开 http://127.0.0.1:8000。
+
+```bash
+uv run --project backend --locked python -m backend
+```
+
+如果当前 Python 环境已安装后端依赖，可以直接运行 `python -m backend`。前端源码变更后重新运行 `pnpm --dir frontend build`。
+
 ## 本地开发
 
 需要 Node.js 24、pnpm、Python 3.13 和 uv。分别打开两个终端，从仓库根目录运行：
