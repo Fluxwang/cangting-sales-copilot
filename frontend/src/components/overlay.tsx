@@ -32,7 +32,6 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   const [source, setSource] = useState<{ id: string; anchor: DOMRect } | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [suspended, setSuspended] = useState(false)
-  const navigate = useNavigate()
   const [message, setMessage] = useState('')
   const timer = useRef(0)
 
@@ -86,7 +85,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
       )}
       {editor && suspended && (
         <div className="fixed right-6 bottom-6 z-30">
-          <Button variant="primary" onClick={() => { navigate(-1); setSuspended(false) }}>返回外发内容</Button>
+          <Button variant="primary" onClick={() => setSuspended(false)}>返回外发内容</Button>
         </div>
       )}
       {source && (
@@ -249,6 +248,7 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const [content, setContent] = useState(draft.content)
   const [route, setRoute] = useState(draft.route)
   const [purpose, setPurpose] = useState('')
+  const latestPurpose = useRef(purpose)
   const [result, setResult] = useState<{ version: number; report: CheckResult } | null>(null)
   const version = useRef(0)
   const busy = check.isPending || generate.isPending
@@ -280,8 +280,8 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
     const requestedVersion = version.current
     generate.mutate({ route, purpose }, {
       onSuccess: (response) => {
-        if (version.current !== requestedVersion) {
-          toast('编辑内容或去向已变化，已保留你的输入')
+        if (version.current !== requestedVersion || latestPurpose.current !== purpose) {
+          toast('起草条件已变化，已保留你的输入')
           return
         }
         changeText(response.text)
@@ -313,7 +313,10 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); runGeneration() }}>
             <label className="flex-1 space-y-1">
               <span className="font-bold text-sub">沟通目的</span>
-              <input className={control} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+              <input className={control} value={purpose} onChange={(e) => {
+                latestPurpose.current = e.target.value
+                setPurpose(e.target.value)
+              }} />
             </label>
             <Button size="md" type="submit" disabled={busy || !purpose.trim()}>
               {generate.isPending ? '起草中…' : 'AI 起草'}
@@ -344,6 +347,13 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
       </div>
       {check.error && <p role="alert" className="text-danger">{check.error.message}</p>}
       {result && !valid && <p role="status" className="rounded-md bg-warn-soft px-3 py-2">内容或去向已更改，旧结果已失效。请重新检查。</p>}
+      {report?.routingReminder && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-soft px-3 py-2">
+          <Chip tone="warn">推断</Chip>
+          <p>{report.routingReminder.reason}</p>
+          <SourceChips sources={report.routingReminder.sources} />
+        </div>
+      )}
       {report && (
         <section className="space-y-2" aria-label="检查结果" aria-live="polite">
           {report.status === 'keywords' && (

@@ -143,6 +143,7 @@ export interface CheckResult {
   status: 'complete' | 'keywords'
   issues: CheckIssue[]
   reason: string | null
+  routingReminder?: CheckIssue
 }
 
 export interface DraftResult {

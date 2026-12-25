@@ -44,3 +44,25 @@ def test_complete_materials_and_sources(tmp_path):
         assert client.get('/api/sources/rec1-0223').json()['speaker'] == '4号 · 许嘉禾'
         assert client.get('/api/sources/rec1-0234').json()['speaker'] == '2号 · 袁工'
         assert client.get('/api/sources/not-a-source').status_code == 404
+
+
+def test_curated_red_lines_and_drafts_match_source_and_recipient(tmp_path):
+    settings = Settings(database_path=tmp_path / 'demo.sqlite3')
+    with TestClient(create_app(settings)) as client:
+        rules = client.get(f'{PROJECT}/red-lines').json()
+        assert {rule['id']: [source['id'] for source in rule['sources']] for rule in rules} == {
+            'company': ['wx-1349'],
+            'purchase': ['wx-1352'],
+            'inspection': ['rec1-0234', 'rec2-0133'],
+            'entry': ['rec2-0038'],
+            'originals': ['rec1-0223', 'rec1-0234'],
+        }
+        board = client.get(f'{PROJECT}/people').json()
+        assert [person['name'] for person in board['people']] == ['袁工', '贺旭', '许嘉禾']
+        assert [person['route'] for person in board['people']] == ['direct_yuan', 'to_hexu', None]
+        sample = client.get('/api/drafts/sample').json()
+        purchase = client.get('/api/drafts/s2-quote').json()
+        assert sample['route'] == 'via_hexu' and '样例' in sample['content']
+        assert '购机' not in sample['content'] and '沧汀' not in sample['content']
+        assert purchase['route'] == 'to_hexu' and '购机报价' in purchase['content']
+        assert client.get('/api/drafts/pricing').json()['route'] is None

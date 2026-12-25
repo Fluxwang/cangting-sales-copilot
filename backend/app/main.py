@@ -93,6 +93,11 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     async def validation_error(_: Request, error: RequestValidationError):
         return JSONResponse({'detail': '请求格式有误，请检查输入后重试'}, status_code=422)
 
+    @api.exception_handler(Exception)
+    async def unexpected_error(_: Request, error: Exception):
+        return JSONResponse({'detail': '服务暂时无法处理请求，请稍后重试'}, status_code=500,
+                            headers={'Cache-Control': 'no-store'})
+
     @api.exception_handler(StarletteHTTPException)
     async def api_error(_: Request, error: StarletteHTTPException) -> JSONResponse:
         detail = error.detail
@@ -210,7 +215,7 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     @api.post('/projects/{project_id}/check')
     def check(project_id: str, body: CheckRequest, visitor_id: str = Depends(visitor)):
         require_project(project_id)
-        return reviewer.check(visitor_id, body)
+        return reviewer.check(visitor_id, body).to_api()
 
     @api.post('/projects/{project_id}/draft')
     def draft(project_id: str, body: DraftRequest, visitor_id: str = Depends(visitor)):

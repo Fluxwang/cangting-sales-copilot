@@ -68,11 +68,12 @@ class Assistant:
         if not draft_text or len(draft_text) > limit:
             raise HTTPException(503, 'AI 起草结果为空或超过长度上限，请重试')
         check = self.reviewer.check(visitor_id, CheckRequest(route=request.route, text=draft_text))
-        if request.route != 'to_hexu' and any(
-            item['ruleId'] in ('company', 'purchase') for item in check['issues']
-        ):
-            raise HTTPException(503, '起草内容与最终读者要求冲突，请调整沟通目的后重试')
-        return {'text': draft_text, 'check': check}
+        if request.route != 'to_hexu':
+            if check.status != 'complete':
+                raise HTTPException(check.error_status, f'起草内容的语义检查未完成：{check.reason}')
+            if any(item['ruleId'] in ('company', 'purchase') for item in check.issues):
+                raise HTTPException(503, '起草内容与最终读者要求冲突，请调整沟通目的后重试')
+        return {'text': draft_text, 'check': check.to_api()}
 
     def ask(self, visitor_id: str, question: Question):
         validate_text(question.text, self.calls.settings.max_content_length, '问题')

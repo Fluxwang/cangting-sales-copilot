@@ -128,3 +128,29 @@ def test_answers_filter_citations_and_share_persistent_thread(tmp_path):
         assert app.get(THREAD).json()['messages'] == first + follow_up
         app.post('/api/demo/reset')
         assert app.get(THREAD).json()['messages'] == []
+
+
+def test_repeated_quote_requires_unique_context_and_direct_route_reminds(tmp_path):
+    model = FakeModel(
+        {'issues': [issue('entry', '进场', '发样页')]},
+        {'issues': [issue('entry', '周二就进场', '周一先发样页')]},
+    )
+    with client(tmp_path, model) as app:
+        text = '袁工您好，周一不进场，周二就进场。'
+        result = app.post(CHECK, json={'route': 'direct_yuan', 'text': text}).json()
+        assert result['status'] == 'complete'
+        entry, direct = result['issues']
+        assert entry['ruleId'] == 'entry'
+        assert entry['start'] == text.index('周二')
+        assert text[entry['start']:entry['end']] == '周二就进场'
+        assert direct['basis'] == 'inference'
+        assert direct['sources'][0]['id'] == 'rec2-0058'
+
+
+def test_yuan_draft_requires_completed_semantic_check(tmp_path):
+    model = FakeModel({'text': '袁工，一台 S2 是 12 万元。'}, TimeoutError())
+    with client(tmp_path, model) as app:
+        response = app.post(DRAFT, json={'route': 'direct_yuan', 'purpose': '发材料'})
+        assert response.status_code == 503
+        assert '语义检查未完成' in response.json()['detail']
+        assert 'text' not in response.json()
