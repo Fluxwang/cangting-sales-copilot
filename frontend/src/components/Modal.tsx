@@ -34,7 +34,7 @@ export function Modal({ label, title, badge, footnote, actions, hidden = false, 
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="flex max-h-full w-[520px] flex-col gap-3.5 rounded-xl border border-line bg-card px-5 py-4.5 shadow-[0_12px_32px_#141f3d1f] outline-none"
+        className="flex max-h-full w-full max-w-[520px] flex-col gap-3.5 rounded-xl border border-line bg-card px-5 py-4.5 shadow-[0_12px_32px_#141f3d1f] outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex shrink-0 items-center justify-between gap-2">

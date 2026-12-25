@@ -61,6 +61,19 @@ export const Card = ({ className, children }: { className?: string; children: Re
   <section className={cx('rounded-[10px] border border-line bg-card', className)}>{children}</section>
 )
 
+export function PageContainer({ size = 'wide', className, children }: {
+  /** wide: 看板类页面（1440px，对齐设计基准）；reading: 资料阅读类页面（1160px，控制行长） */
+  size?: 'wide' | 'reading'
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cx('mx-auto w-full', size === 'wide' ? 'max-w-[1440px]' : 'max-w-[1160px]', className)}>
+      {children}
+    </div>
+  )
+}
+
 /** 统一处理加载与错误态 */
 export function Query<D>({ query, children }: {
   query: { data: D | undefined; error: Error | null }

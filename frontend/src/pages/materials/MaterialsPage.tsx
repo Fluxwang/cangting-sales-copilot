@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useParams } from 'react-router'
 import { useMaterials } from '../../api/hooks'
 import { Icon, type IconName } from '../../components/icons'
-import { cx, Query } from '../../components/ui'
+import { cx, PageContainer, Query } from '../../components/ui'
 import type { MaterialCategory } from '../../types/api'
 
 const LABELS: Record<MaterialCategory, { icon: IconName; label: string }> = {
@@ -16,12 +16,12 @@ export function MaterialsPage() {
   const query = useMaterials(projectId)
 
   return (
-    <div className="flex min-h-full flex-col gap-3.5 px-6 pt-4.5 pb-5">
+    <PageContainer size="reading" className="flex min-h-full flex-col gap-3.5 px-5 pt-4.5 pb-5 @[1160px]/main:px-6">
       <Query query={query}>
         {(list) => (
           <>
             <div className="flex items-center justify-between">
-              <nav className="flex gap-1">
+              <nav className="flex flex-wrap gap-1">
                 {list.map(({ category, count }) => (
                   <NavLink
                     key={category}
@@ -39,6 +39,6 @@ export function MaterialsPage() {
           </>
         )}
       </Query>
-    </div>
+    </PageContainer>
   )
 }

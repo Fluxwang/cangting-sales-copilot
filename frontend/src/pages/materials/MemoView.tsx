@@ -12,7 +12,7 @@ export function MemoView() {
     <Query query={query}>
       {(memo) => (
         <Card className="space-y-2.5 px-4.5 py-3.5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 className="text-sm font-bold">{memo.title}</h2>
             {memo.originalUrl && (
               <Button onClick={() => window.open(memo.originalUrl!, '_blank', 'noopener')}>查看原始便签</Button>

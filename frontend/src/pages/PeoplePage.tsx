@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import { usePeople } from '../api/hooks'
 import { Icon } from '../components/icons'
 import { SourceChips, useOverlay } from '../components/overlay'
-import { Button, Card, Chip, cx, PersonChip, Query, Toggle } from '../components/ui'
+import { Button, Card, Chip, cx, PageContainer, PersonChip, Query, Toggle } from '../components/ui'
 import { personSoft } from '../lib/tone'
 import type { PeopleBoard, Person } from '../types/api'
 
@@ -11,9 +11,9 @@ export function PeoplePage() {
   const { projectId = '' } = useParams()
   const query = usePeople(projectId)
   return (
-    <div className="px-6 pt-4.5 pb-5">
+    <PageContainer size="wide" className="px-5 pt-4.5 pb-5 @[1160px]/main:px-6">
       <Query query={query}>{(board) => <Board board={board} />}</Query>
-    </div>
+    </PageContainer>
   )
 }
 
@@ -32,20 +32,20 @@ function Board({ board }: { board: PeopleBoard }) {
 
   return (
     <div className="space-y-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h1 className="text-base font-bold">项目关键人物</h1>
           <span className="text-mute">{board.subtitle}</span>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {FILTERS.map(([key, label]) => (
             <Toggle key={key} active={filter === key} onClick={() => setFilter(key)}>{label} ({count(key)})</Toggle>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-card px-3.5 py-2">
-        <div className="flex items-center gap-2 text-[11px] text-mute">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-line bg-card px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-mute">
           <b className="text-sub">沟通路径：</b>
           {board.path.map((node) => (
             <span key={node.label} className="contents">
@@ -57,16 +57,16 @@ function Board({ board }: { board: PeopleBoard }) {
         <span className="flex items-center gap-1 text-[11px] text-private"><Icon name="lock" />{board.pathWarning}</span>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-1 items-start gap-4 @[820px]/main:grid-cols-2">
         {primary.map((p) => <PrimaryCard key={p.id} person={p} />)}
       </div>
       {secondary.map((p) => <SecondaryCard key={p.id} person={p} />)}
 
-      <Card className="flex items-center justify-between gap-3 px-4 py-2.5">
-        <div className="flex items-center gap-3">
+      <Card className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Chip tone="neutral">内部协同接口</Chip>
-          <p className="divide-x divide-line text-sub">
-            {board.collaborators.map((c) => <span key={c} className="px-3 first:pl-0">{c}</span>)}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sub">
+            {board.collaborators.map((c) => <span key={c} className="border-l border-line pl-3 first:border-l-0 first:pl-0">{c}</span>)}
           </p>
         </div>
         <span className="shrink-0 text-[11px] text-sub">{board.footnote}</span>
@@ -87,7 +87,7 @@ function Opening({ person, className }: { person: Person; className?: string }) 
   const { compose, copy } = useOverlay()
   return (
     <div className={cx('space-y-1 rounded-md bg-brand-soft px-2.5 py-2', className)}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <b className="text-[11px] text-brand">{person.opening.title}</b>
         {person.route ? (
           <Button onClick={() => compose(person.route!, person.opening.text)}>给{person.name}写内容</Button>
@@ -103,7 +103,7 @@ function Opening({ person, className }: { person: Person; className?: string }) 
 function PrimaryCard({ person }: { person: Person }) {
   return (
     <Card className="space-y-3 px-4.5 py-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <Avatar person={person} className="size-[34px] text-[13px]" />
           <div>
@@ -120,7 +120,7 @@ function PrimaryCard({ person }: { person: Person }) {
       <div className="flex flex-wrap gap-1.5"><SourceChips sources={person.sources} /></div>
       {person.painPoint && (
         <div className="space-y-1 rounded-md bg-soft px-2.5 py-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <b className="text-[11px] text-sub">核心痛处</b>
             <SourceChips sources={person.painPoint.sources} />
           </div>
@@ -131,7 +131,7 @@ function PrimaryCard({ person }: { person: Person }) {
         <div className="space-y-1 rounded-md bg-danger-soft px-2.5 py-2">
           <b className="flex items-center gap-1 text-[11px] text-danger"><Icon name="ban" />给袁工的红线</b>
           {person.redLines.map((r) => (
-            <div key={r.text} className="flex items-center justify-between gap-2">
+            <div key={r.text} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <p className="text-xs/[18px] text-danger-deep">•&nbsp; {r.text}</p>
               <div className="flex flex-wrap gap-1"><SourceChips sources={r.sources} /></div>
             </div>
@@ -145,9 +145,9 @@ function PrimaryCard({ person }: { person: Person }) {
 
 function SecondaryCard({ person }: { person: Person }) {
   return (
-    <Card className="flex items-center gap-5 px-4.5 py-3.5">
-      <div className="w-1/2 shrink-0 space-y-1.5">
-        <div className="flex items-center gap-2">
+    <Card className="flex flex-col gap-3.5 px-4.5 py-3.5 @[860px]/main:flex-row @[860px]/main:items-center @[860px]/main:gap-5">
+      <div className="space-y-1.5 @[860px]/main:w-1/2 @[860px]/main:shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <Avatar person={person} className="size-7" />
           <b className="text-sm">{person.name}</b>
           <span className="text-[11px] text-sub">{person.recordingTag} · {person.org}</span>

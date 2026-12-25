@@ -19,6 +19,8 @@ interface Overlay {
   compose: (route?: OutboundRoute, content?: string) => void
   /** 外发内容被收起时非 null，调用后回到原来的编辑界面 */
   resumeEditor: (() => void) | null
+  /** 存在活跃弹窗或溯源浮窗时为 true，供 AI 抽屉避让 Escape 键 */
+  hasActiveModal: boolean
   copy: (text: string, message?: string) => Promise<void>
   toast: (message: string) => void
 }
@@ -31,7 +33,7 @@ export function useOverlay() {
   return value
 }
 
-export function OverlayProvider({ children }: { children: ReactNode }) {
+export function OverlayProvider({ children, onLocate }: { children: ReactNode; onLocate?: () => void }) {
   const [source, setSource] = useState<{ id: string; anchor: DOMRect } | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [suspended, setSuspended] = useState(false)
@@ -84,6 +86,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     openDraft: (id) => openEditor({ id }),
     compose: (route = 'via_hexu', content = '') => openEditor({ route, content }),
     resumeEditor: editor && suspended ? () => setSuspended(false) : null,
+    hasActiveModal: Boolean(source || (editor && !suspended)),
     copy,
     toast,
   }
@@ -99,7 +102,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
           key={source.id}
           {...source}
           onClose={() => setSource(null)}
-          onLocate={() => { if (editor) setSuspended(true) }}
+          onLocate={() => { if (editor) setSuspended(true); onLocate?.() }}
         />
       )}
       {message && (
@@ -153,7 +156,14 @@ function SourcePopover({ id, anchor, onClose, onLocate }: {
   const query = useSource(id)
   const navigate = useNavigate()
   const { projectId } = useParams()
+  const width = Math.min(POPOVER_WIDTH, window.innerWidth - 32)
   const below = anchor.bottom + 8 + POPOVER_HEIGHT < window.innerHeight
+
+  useEffect(() => {
+    const onResize = () => onClose()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [onClose])
 
   return (
     <>
@@ -163,8 +173,8 @@ function SourcePopover({ id, anchor, onClose, onLocate }: {
         aria-label="原文溯源预览"
         className="fixed z-[51] max-h-[65vh] overflow-y-auto rounded-[10px] border border-line-strong bg-card px-3.5 py-3 shadow-[0_8px_24px_#15262a24]"
         style={{
-          width: POPOVER_WIDTH,
-          left: Math.max(16, Math.min(anchor.left, window.innerWidth - POPOVER_WIDTH - 16)),
+          width,
+          left: Math.max(16, Math.min(anchor.left, window.innerWidth - width - 16)),
           ...(below ? { top: anchor.bottom + 8 } : { bottom: window.innerHeight - anchor.top + 8 }),
         }}
       >
@@ -375,7 +385,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
       )}
     >
       {route && (
-        <form className="flex shrink-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); runGeneration() }}>
+        <form className="flex shrink-0 flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); runGeneration() }}>
           <Field label="去向" className="w-[156px]">
             <select value={route} className={cx(control, 'h-8')} onChange={(e) => {
               version.current += 1
@@ -384,7 +394,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
               {ROUTES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </Field>
-          <Field label="沟通目的" className="min-w-0 flex-1">
+          <Field label="沟通目的" className="min-w-[180px] flex-1">
             <input className={cx(control, 'h-8')} value={purpose} onChange={(e) => {
               latestPurpose.current = e.target.value
               setPurpose(e.target.value)

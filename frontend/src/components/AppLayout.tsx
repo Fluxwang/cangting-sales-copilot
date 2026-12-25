@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
 import { useMe, useProjects, useResetDemo } from '../api/hooks'
 import panelOpenIcon from '../assets/panel-right-open.svg'
@@ -7,20 +7,44 @@ import { AssistantSidebar } from './AssistantSidebar'
 import { OverlayProvider, useOverlay } from './overlay'
 import { Button, cx } from './ui'
 
+const DOCKED_QUERY = '(min-width: 1360px)'
+
 export function AppLayout() {
   const { projectId = '' } = useParams()
-  const [assistantOpen, setAssistantOpen] = useState(true)
+  const [isDocked, setIsDocked] = useState(() => window.matchMedia(DOCKED_QUERY).matches)
+  const [assistantOpen, setAssistantOpen] = useState(() => window.matchMedia(DOCKED_QUERY).matches)
+  const expandBtnRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const mq = window.matchMedia(DOCKED_QUERY)
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsDocked(e.matches)
+      if (!e.matches) setAssistantOpen(false)
+    }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const handleCollapse = useCallback(() => {
+    setAssistantOpen(false)
+    requestAnimationFrame(() => expandBtnRef.current?.focus())
+  }, [])
 
   return (
-    <OverlayProvider>
-      <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-card px-6 text-center min-[1280px]:hidden">
+    <OverlayProvider onLocate={() => { if (!isDocked) setAssistantOpen(false) }}>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-card px-6 text-center lg:hidden">
         <h1 className="text-lg font-bold">请用电脑访问</h1>
         <p className="text-sub">澜析的演示需要更宽的屏幕。</p>
       </div>
-      <div className="hidden h-screen min-[1280px]:flex">
+      <div className="hidden h-screen overflow-hidden lg:flex">
         <div className="flex min-w-0 flex-1 flex-col">
-          <Header projectId={projectId} assistantOpen={assistantOpen} onExpandAssistant={() => setAssistantOpen(true)} />
-          <main className="min-h-0 flex-1 overflow-y-auto">
+          <Header
+            projectId={projectId}
+            assistantOpen={assistantOpen}
+            expandBtnRef={expandBtnRef}
+            onExpandAssistant={() => setAssistantOpen(true)}
+          />
+          <main className="@container/main min-h-0 flex-1 overflow-y-auto">
             <Outlet />
           </main>
           <ResumeBar />
@@ -28,7 +52,8 @@ export function AppLayout() {
         <AssistantSidebar
           projectId={projectId}
           open={assistantOpen}
-          onCollapse={() => setAssistantOpen(false)}
+          docked={isDocked}
+          onCollapse={handleCollapse}
         />
       </div>
     </OverlayProvider>
@@ -52,9 +77,10 @@ const time = new Intl.DateTimeFormat('en-US', {
 })
 const formatCutoff = (value: string) => time.format(new Date(value)).replace(',', '')
 
-function Header({ projectId, assistantOpen, onExpandAssistant }: {
+function Header({ projectId, assistantOpen, expandBtnRef, onExpandAssistant }: {
   projectId: string
   assistantOpen: boolean
+  expandBtnRef: RefObject<HTMLButtonElement | null>
   onExpandAssistant: () => void
 }) {
   const projects = useProjects()
@@ -70,21 +96,21 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
   ] as const
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between bg-chrome pr-5 pl-6">
-      <div className="flex h-full items-center gap-5">
-        <div className="flex items-center gap-2">
+    <header className="@container/header flex h-14 shrink-0 items-center justify-between gap-3 bg-chrome pr-5 pl-6">
+      <div className="flex h-full min-w-0 items-center gap-3.5 @[1060px]/header:gap-5">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <span className="size-6 rounded-md bg-chrome-accent" />
           <span className="text-[15px] font-bold text-chrome-text">澜析</span>
         </div>
-        <span className="h-[18px] w-px bg-chrome-raised" />
-        {project && <span className="rounded-md bg-chrome-raised px-2.5 py-1.5 text-[13px]/5 font-bold text-chrome-text">{project.name}</span>}
-        <nav className="flex h-full gap-6">
+        <span className="h-[18px] w-px shrink-0 bg-chrome-raised" />
+        {project && <span className="shrink-0 rounded-md bg-chrome-raised px-2.5 py-1.5 text-[13px]/5 font-bold whitespace-nowrap text-chrome-text">{project.name}</span>}
+        <nav className="flex h-full shrink-0 gap-4 @[1060px]/header:gap-6">
           {tabs.map(([path, label]) => (
             <NavLink
               key={path}
               to={`/projects/${projectId}/${path}`}
               className={({ isActive }) =>
-                cx('flex items-center border-b-2 pt-0.5 text-sm', isActive ? 'border-chrome-accent font-bold text-chrome-text' : 'border-transparent font-medium text-chrome-sub hover:text-chrome-text')
+                cx('flex items-center border-b-2 pt-0.5 text-sm whitespace-nowrap', isActive ? 'border-chrome-accent font-bold text-chrome-text' : 'border-transparent font-medium text-chrome-sub hover:text-chrome-text')
               }
             >
               {label}
@@ -92,14 +118,14 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
           ))}
         </nav>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2.5 @[1060px]/header:gap-3">
         {project && (
-          <span className="px-2 py-0.5 text-[11px]/4 font-medium text-chrome-sub">
+          <span className="hidden shrink-0 px-2 py-0.5 text-[11px]/4 font-medium whitespace-nowrap text-chrome-sub @[900px]/header:inline">
             <span className="text-chrome-online">●</span> 资料截至 {formatCutoff(project.materialsAsOf)}
           </span>
         )}
         {me.data && (
-          <span className="rounded-[14px] bg-chrome-raised px-2.5 py-1 font-medium text-chrome-text">{me.data.name} · {me.data.role}</span>
+          <span className="hidden shrink-0 rounded-[14px] bg-chrome-raised px-2.5 py-1 font-medium whitespace-nowrap text-chrome-text @[880px]/header:inline">{me.data.name} · {me.data.role}</span>
         )}
         <button
           type="button"
@@ -109,15 +135,14 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
               reset.mutate(undefined, { onSuccess: () => toast('已重置演示'), onError: (e) => toast(e.message) })
             }
           }}
-          className="rounded-md bg-chrome-raised px-2.5 py-1 text-chrome-text hover:bg-brand"
+          className="shrink-0 rounded-md bg-chrome-raised px-2.5 py-1 whitespace-nowrap text-chrome-text hover:bg-brand"
         >
           重置演示
         </button>
         {!assistantOpen && (
-          // 只在点击「收起」后出现，autoFocus 让键盘焦点接着落在这里
           <button
+            ref={expandBtnRef}
             type="button"
-            autoFocus
             aria-expanded={false}
             onClick={onExpandAssistant}
             className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-chrome-raised px-2.5 text-xs/[17px] font-medium whitespace-nowrap text-chrome-text hover:bg-brand"

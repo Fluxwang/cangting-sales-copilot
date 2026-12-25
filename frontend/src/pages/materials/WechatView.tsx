@@ -13,8 +13,8 @@ export function WechatView() {
     <Query query={query}>
       {(log) => (
         <Card className="space-y-2.5 px-4.5 py-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h2 className="text-sm font-bold">{log.title}</h2>
               <Chip tone="neutral">{log.note}</Chip>
             </div>
@@ -35,32 +35,34 @@ export function WechatView() {
                 m.id === lineId && 'ring-2 ring-brand-line',
               )}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                 <b className="text-[11px] text-mute">{m.time}</b>
                 <PersonChip role={m.senderRole}>{m.sender}</PersonChip>
-                <p className={cx('flex-1', m.isRedLine && 'font-medium')}>
+                <p className={cx('min-w-0 flex-1', m.isRedLine && 'font-medium')}>
                   {m.attachment ? <b className="inline-flex items-center gap-1"><Icon name="table" />{m.attachment.fileName}</b> : m.text}
                 </p>
                 {m.attachment && <Chip tone="success">{m.attachment.status}</Chip>}
                 {m.tag && <TagChip tag={m.tag} raised={m.isRedLine} />}
               </div>
               {m.attachment && (
-                <table className="w-full table-fixed overflow-hidden rounded-md border border-line bg-card text-left text-[11px]">
-                  <thead className="bg-fill text-sub">
-                    <tr>
-                      {m.attachment.columns.map((c) => <th key={c} className="px-2.5 py-1">{c}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {m.attachment.rows.map((row, i) => (
-                      <tr key={i}>
-                        {row.map((cell, j) => (
-                          <td key={j} className={cx('px-2.5 py-1 font-medium', !cell && 'text-mute')}>{cell || '—'}</td>
-                        ))}
+                <div className="overflow-x-auto rounded-md border border-line bg-card">
+                  <table className="w-full min-w-[520px] table-fixed text-left text-[11px]">
+                    <thead className="bg-fill text-sub">
+                      <tr>
+                        {m.attachment.columns.map((c) => <th key={c} className="px-2.5 py-1">{c}</th>)}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {m.attachment.rows.map((row, i) => (
+                        <tr key={i}>
+                          {row.map((cell, j) => (
+                            <td key={j} className={cx('px-2.5 py-1 font-medium', !cell && 'text-mute')}>{cell || '—'}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           ))}

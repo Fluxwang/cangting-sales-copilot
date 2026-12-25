@@ -22,7 +22,7 @@ export function CardView() {
           <dl className="space-y-2 rounded-lg bg-soft px-3.5 py-3">
             {card.fields.map((field) => (
               <div key={field.id} ref={field.id === lineId ? scrollRef : undefined}
-                className={cx('flex items-center gap-3 rounded px-1.5 py-0.5', highlight(field.id))}>
+                className={cx('flex items-start gap-3 rounded px-1.5 py-0.5', highlight(field.id))}>
                 <dt className="w-[72px] shrink-0 font-bold text-sub">{field.label}</dt>
                 <dd className="font-medium">{field.value}</dd>
               </div>

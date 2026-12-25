@@ -2,7 +2,7 @@ import { useParams } from 'react-router'
 import { useMarkLead, useFollowUp, useToggleTodo, useTodos } from '../api/hooks'
 import { Icon } from '../components/icons'
 import { SourceChips, useOverlay } from '../components/overlay'
-import { Button, Card, Chip, cx, Query, TagChip } from '../components/ui'
+import { Button, Card, Chip, cx, PageContainer, Query, TagChip } from '../components/ui'
 import { toneIcon, toneSoft, toneText } from '../lib/tone'
 import type { FollowUp, Todo, TodoGroup, Track } from '../types/api'
 
@@ -12,14 +12,17 @@ export function FollowUpPage() {
   const todos = useTodos(projectId)
 
   return (
-    <div className="flex min-h-full items-stretch gap-5 px-6 py-5">
-      <div className="min-w-0 flex-1 space-y-4">
+    <PageContainer
+      size="wide"
+      className="flex min-h-full flex-col gap-4 px-5 py-4.5 @[960px]/main:flex-row @[960px]/main:items-stretch @[960px]/main:gap-5 @[960px]/main:px-6 @[960px]/main:py-5"
+    >
+      <div className="@container/overview min-w-0 flex-1 space-y-4">
         <Query query={followUp}>{(data) => <Overview data={data} projectId={projectId} />}</Query>
       </div>
-      <Card className="w-[336px] shrink-0 p-4">
+      <Card className="w-full shrink-0 p-4 @[960px]/main:w-[308px] @[1160px]/main:w-[336px]">
         <Query query={todos}>{(groups) => <TodoList groups={groups} projectId={projectId} />}</Query>
       </Card>
-    </div>
+    </PageContainer>
   )
 }
 
@@ -32,15 +35,19 @@ function Overview({ data, projectId }: { data: FollowUp; projectId: string }) {
     <>
       {data.alerts.length > 0 && (
         <Card className="space-y-2.5 px-4 py-3.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h2 className="text-sm font-bold">最新变动与风险提醒</h2>
             <span className="text-[11px] text-mute">{data.alertsNote}</span>
           </div>
           {data.alerts.map((alert) => (
-            <div key={alert.id} className="flex items-start gap-2.5">
-              <TagChip tag={alert.tag} />
-              <p className="flex-1 text-sub">{alert.text}</p>
-              <div className="flex max-w-[35%] flex-wrap gap-1"><SourceChips sources={alert.sources} /></div>
+            <div key={alert.id} className="flex flex-col gap-1.5 @[780px]/overview:flex-row @[780px]/overview:items-start @[780px]/overview:gap-2.5">
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <TagChip tag={alert.tag} />
+                <p className="min-w-0 flex-1 text-sub">{alert.text}</p>
+              </div>
+              <div className="flex flex-wrap gap-1 @[780px]/overview:max-w-[36%] @[780px]/overview:justify-end">
+                <SourceChips sources={alert.sources} />
+              </div>
             </div>
           ))}
         </Card>
@@ -52,17 +59,17 @@ function Overview({ data, projectId }: { data: FollowUp; projectId: string }) {
         </Card>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-sm font-bold">当前推进主线 ({data.tracks.length})</h2>
         <span className="text-[11px] text-mute">{data.trackHint}</span>
       </div>
-      <div className={cx('grid items-start gap-4', !single && 'grid-cols-2')}>
+      <div className={cx('grid grid-cols-1 items-start gap-4', !single && '@[600px]/overview:grid-cols-2')}>
         {data.tracks.map((track) => <TrackCard key={track.id} track={track} wide={single} />)}
       </div>
 
       {data.leads.map((lead) => (
-        <Card key={lead.id} className="flex items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+        <Card key={lead.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <Chip tone="neutral">潜在新线索</Chip>
             <div className="space-y-1.5">
               <p className="font-medium text-sub">{lead.text}</p>
@@ -88,7 +95,7 @@ function TrackCard({ track, wide }: { track: Track; wide: boolean }) {
         <h3 className={cx('font-bold', wide ? 'text-base' : 'text-[15px]/[22px]')}>{track.title}</h3>
         <TagChip tag={track.badge} />
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-md bg-soft px-2.5 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-soft px-2.5 py-1.5">
         <span className="text-[11px] text-sub">{track.keyFact.label}</span>
         <b className={toneText[track.keyFact.tone]}>{track.keyFact.value}</b>
       </div>
@@ -117,7 +124,7 @@ function TodoList({ groups, projectId }: { groups: TodoGroup[]; projectId: strin
   const pending = groups.flatMap((g) => g.items).filter((t) => !t.done).length
   return (
     <div className="space-y-3.5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[15px]/[23px] font-bold">待办清单</h2>
         <div className="flex items-center gap-2">
           <Chip tone="neutral">{pending} 项待处理</Chip>
