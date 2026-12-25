@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+/* 语义色，与 Figma「Lanxi Color」变量一一对应，用法见 Figma「配色系统 · 规则」 */
+@theme {
+  --font-sans: 'Noto Sans SC', ui-sans-serif, system-ui, sans-serif;
+
+  /* 底色与边线 */
+  --color-canvas: #ecf0f1;
+  --color-card: #ffffff;
+  --color-soft: #f6f8f9;
+  --color-fill: #ecf0f1;
+  --color-line: #dae1e3;
+  --color-line-strong: #c0c9cc;
+  --color-line-control: #758387;
+
+  /* 文字 */
+  --color-ink: #15262a;
+  --color-sub: #3e4d51;
+  --color-mute: #58666a;
+  --color-on-solid: #ffffff;
+
+  /* 动作与选中 */
+  --color-brand: #036675;
+  --color-brand-hover: #034b56;
+  --color-brand-soft: #e9f6f9;
+  --color-brand-line: #acdae4;
+
+  /* 顶栏 */
+  --color-chrome: #002c34;
+  --color-chrome-raised: #034b56;
+  --color-chrome-text: #ffffff;
+  --color-chrome-sub: #acdae4;
+  --color-chrome-accent: #5dbacd;
+  --color-chrome-online: #6dc97d;
+
+  /* 四种提醒：红线、留意、隔离、完成，不混用 */
+  --color-danger: #9e1618;
+  --color-danger-deep: #55110f;
+  --color-danger-soft: #fef0ee;
+  --color-warn: #8f5d04;
+  --color-warn-soft: #fff3de;
+  --color-private: #593888;
+  --color-private-soft: #f5f1fe;
+  --color-success: #135d27;
+  --color-success-soft: #eaf8eb;
+
+  /* 人物：越深越能决定成交 */
+  --color-person-decider: #34479b;
+  --color-person-agent: #9dace8;
+  --color-person-staff: #dde4fa;
+  --color-person-self: #d4edf3;
+  --color-person-text: #26347a;
+}
+
+body {
+  @apply bg-canvas font-sans text-xs/[19px] text-ink antialiased;
+  /* 仅做桌面端，设计基准宽 1440 */
+  min-width: 1280px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}

@@ -1,0 +1,174 @@
+import { useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
+import { useAssignSpeaker, useRecording } from '../../api/hooks'
+import { useOverlay } from '../../components/overlay'
+import { Button, Card, Chip, cx, PersonChip, Query, TagChip, Toggle } from '../../components/ui'
+import type { Recording } from '../../types/api'
+import { useHighlight } from './useHighlight'
+
+export function RecordingView() {
+  const { projectId = '' } = useParams()
+  const query = useRecording(projectId)
+  return <Query query={query}>{(data) => <Content data={data} projectId={projectId} />}</Query>
+}
+
+function Content({ data, projectId }: { data: Recording; projectId: string }) {
+  const { lineId, params, setParams, scrollRef } = useHighlight()
+  const navigate = useNavigate()
+  const fromSource = useLocation().state?.fromSource === true
+  const assign = useAssignSpeaker(projectId)
+  const { toast } = useOverlay()
+  const [keyOnly, setKeyOnly] = useState(false)
+
+  const segment = data.segments.find((s) => s.id === params.get('segment')) ?? data.segments.at(-1)!
+  const lines = segment.lines.filter((l) => !keyOnly || l.isKey)
+  const speakerOf = (id: string) => {
+    const speaker = data.speakers.find((s) => s.id === id)
+    const option = data.speakerOptions.find((o) => o.id === speaker?.assignedId)
+    return { code: speaker?.code ?? '?', name: option?.name ?? '未知', role: option?.role ?? null }
+  }
+  const target = segment.lines.find((l) => l.id === lineId)
+
+  return (
+    <>
+      <Card className="space-y-3 px-4 py-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-sm font-bold">{data.fileName}</h2>
+            <span className="text-[11px] text-mute">录音开始 {data.recordedAt} · 转写于 {data.transcribedAt}</span>
+          </div>
+          <div className="flex gap-1.5">
+            {data.segments.map((s) => (
+              <Toggle key={s.id} active={s.id === segment.id} onClick={() => setParams({ segment: s.id }, { replace: true })}>
+                {s.name} ({s.duration})
+              </Toggle>
+            ))}
+          </div>
+        </div>
+
+        <Player key={segment.id} src={segment.audioUrl} duration={segment.duration} />
+
+        <div className="flex items-center justify-between border-t border-line pt-3">
+          <b>说话人识别与手动修正</b>
+          <span className="text-[11px] text-mute">若 AI 判断有误，点击下拉手动改选人物，整篇转写与红线将自动联动更新</span>
+        </div>
+        <div className="grid grid-cols-5 gap-2.5">
+          {data.speakers.map((s) => (
+            <div key={s.id} className="space-y-1 rounded-lg bg-soft px-2.5 py-[7px]">
+              <div className="flex items-center justify-between gap-1">
+                <PersonChip role={speakerOf(s.id).role}>{s.code}</PersonChip>
+                <select
+                  aria-label={`${s.code}说话人`}
+                  value={s.assignedId}
+                  disabled={assign.isPending}
+                  onChange={(e) => assign.mutate({ speakerId: s.id, assignedId: e.target.value }, { onError: (err) => toast(err.message) })}
+                  className="min-w-0 rounded border border-line-strong bg-card px-1 py-0.5 text-[11px] font-medium"
+                >
+                  {data.speakerOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </div>
+              <p className="truncate text-[10px] text-mute" title={s.evidence}>依据：{s.evidence}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="flex-1 space-y-2.5 px-4 py-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-sm font-bold">转写正文 · {segment.name.replace(' · ', '（')}）</h2>
+            {fromSource && target && (
+              <Chip tone="brand">已从原文溯源定位到 {target.time}</Chip>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {([[false, '全部内容'], [true, `只看重点句 (${segment.lines.filter((l) => l.isKey).length})`]] as const).map(([value, label]) => (
+              <Toggle key={label} active={keyOnly === value} onClick={() => setKeyOnly(value)}>{label}</Toggle>
+            ))}
+            {fromSource && <Button onClick={() => navigate(-1)}>← 返回上一页</Button>}
+          </div>
+        </div>
+
+        {lines.length === 0 && <p className="py-6 text-center text-mute">该片段暂无转写内容</p>}
+        {lines.map((l) => {
+          const speaker = speakerOf(l.speakerId)
+          const active = l.id === lineId
+          return (
+            <div
+              key={l.id}
+              ref={active ? scrollRef : undefined}
+              className={cx('flex items-start gap-3 rounded-lg border px-3 py-2', active ? 'border-brand-line bg-brand-soft' : 'border-transparent bg-soft')}
+            >
+              <b className={cx('text-[11px]', active ? 'text-brand' : 'text-mute')}>[{l.time}]</b>
+              <span className="w-[116px] shrink-0">
+                <PersonChip role={speaker.role}>
+                  {speaker.code} · {speaker.name}{l.overlap && ' [重叠]'}
+                </PersonChip>
+              </span>
+              <p className={cx('flex-1', active && 'font-medium')}>{l.text}</p>
+              {l.tag && <TagChip tag={l.tag} raised={active} />}
+            </div>
+          )
+        })}
+      </Card>
+    </>
+  )
+}
+
+const RATES = [1, 1.25, 1.5, 2]
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+function Player({ src, duration }: { src: string | null; duration: string }) {
+  const audio = useRef<HTMLAudioElement>(null)
+  const [playing, setPlaying] = useState(false)
+  const [position, setPosition] = useState(0)
+  const [rate, setRate] = useState(1)
+  const [min = 0, sec = 0] = duration.split(':').map(Number)
+  const total = min * 60 + sec
+
+  return (
+    <div className="flex items-center gap-3 rounded-lg bg-soft px-3 py-[7px]">
+      {src && (
+        <audio
+          ref={audio}
+          src={src}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
+        />
+      )}
+      <Button
+        variant="primary"
+        disabled={!src}
+        title={src ? undefined : '暂无音频文件'}
+        onClick={() => (playing ? audio.current?.pause() : void audio.current?.play())}
+      >
+        {playing ? '❚❚ 暂停' : '▶ 播放'}
+      </Button>
+      <b className="text-[11px] text-brand tabular-nums">{clock(position)}</b>
+      <input
+        type="range"
+        aria-label="播放进度"
+        min={0}
+        max={total}
+        value={position}
+        disabled={!src}
+        onChange={(e) => { if (audio.current) audio.current.currentTime = Number(e.target.value) }}
+        className="h-1.5 flex-1 accent-brand"
+      />
+      <span className="text-[11px] text-mute">{duration}</span>
+      <button
+        type="button"
+        disabled={!src}
+        onClick={() => {
+          const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length]!
+          setRate(next)
+          if (audio.current) audio.current.playbackRate = next
+        }}
+        className="w-8 text-[11px] font-medium text-sub"
+      >
+        {rate.toFixed(rate % 1 ? 2 : 1)}x
+      </button>
+    </div>
+  )
+}
