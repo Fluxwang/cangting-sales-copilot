@@ -24,7 +24,7 @@ class FakeModel:
 
 
 def client(tmp_path, model=None, **limits):
-    settings = Settings(database_path=tmp_path / 'demo.sqlite3', openrouter_api_key=None, **limits)
+    settings = Settings(database_path=tmp_path / 'demo.sqlite3', llm_api_key=None, **limits)
     return TestClient(create_app(settings, model))
 
 

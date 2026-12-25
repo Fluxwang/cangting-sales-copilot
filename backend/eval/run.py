@@ -36,10 +36,10 @@ def evaluate(settings: Settings, cases: list[dict], runs: int) -> dict:
                     'falseBlocks': sorted(blocks - set(case['blocks'])) if complete else [],
                     'missedReminders': sorted(set(case.get('reminders', [])) - reminders) if complete else [],
                 })
-                print(settings.openrouter_model, run, case['id'], f'{elapsed} ms', '完成' if complete else '未完成', flush=True)
+                print(settings.llm_model, run, case['id'], f'{elapsed} ms', '完成' if complete else '未完成', flush=True)
 
     return {
-        'model': settings.openrouter_model,
+        'model': settings.llm_model,
         'runs': rows,
         'missedBlockCases': sum(bool(row['misses']) for row in rows),
         'falseBlockCases': sum(bool(row['falseBlocks']) for row in rows),
@@ -58,15 +58,15 @@ def main():
     if args.runs <= 0:
         parser.error('--runs 需要为正数')
     settings = Settings()
-    if not settings.openrouter_api_key or not settings.openrouter_api_key.get_secret_value():
-        parser.error('需要在环境或 backend/.env 中配置 OPENROUTER_API_KEY')
+    if not settings.llm_api_key or not settings.llm_api_key.get_secret_value():
+        parser.error('需要在环境或 backend/.env 中配置 LLM_API_KEY')
     cases = json.loads(Path(__file__).with_name('cases.json').read_text(encoding='utf-8'))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report: dict = {'startedAt': datetime.now(timezone.utc).isoformat(), 'cases': cases, 'models': []}
     with TemporaryDirectory(prefix='lanxi-eval-') as temp:
         for index, model in enumerate(args.models):
             choices = settings.model_copy(update={
-                'openrouter_model': model,
+                'llm_model': model,
                 'database_path': Path(temp) / f'model-{index}.sqlite3',
                 'site_calls_per_day': len(cases) * args.runs * 2,
             })

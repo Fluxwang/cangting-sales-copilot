@@ -19,8 +19,16 @@ class ModelUnavailable(Exception):
     pass
 
 
-class OpenRouter:
-    def __init__(self, api_key: str, model: str, timeout: float):
+class ChatCompletions:
+    """OpenAI 兼容接口。服务商需要支持 json_schema 结构化输出。"""
+
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float):
+        self.url = f"{base_url.rstrip('/')}/chat/completions"
+        # OpenRouter 有自己的路由参数和长度参数，其他服务商按 OpenAI 的写法发
+        self.options: dict[str, Any] = (
+            {'provider': {'require_parameters': True}, 'max_tokens': 4000}
+            if httpx.URL(base_url).host == 'openrouter.ai' else {'max_completion_tokens': 4000}
+        )
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
@@ -28,7 +36,7 @@ class OpenRouter:
     def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any]) -> object:
         try:
             response = httpx.post(
-                'https://openrouter.ai/api/v1/chat/completions',
+                self.url,
                 headers={'Authorization': f'Bearer {self.api_key}'},
                 timeout=self.timeout,
                 json={
@@ -37,11 +45,10 @@ class OpenRouter:
                         {'role': 'system', 'content': system},
                         {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)},
                     ],
-                    'provider': {'require_parameters': True},
                     'response_format': {
                         'type': 'json_schema', 'json_schema': {'name': task, 'strict': True, 'schema': schema},
                     },
-                    'max_tokens': 4000,
+                    **self.options,
                 },
             )
             response.raise_for_status()
@@ -57,9 +64,9 @@ class ModelCalls:
     def __init__(self, store: Store, settings: Settings, client: ModelClient | None):
         self.store = store
         self.settings = settings
-        key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ''
+        key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ''
         self.client = client if client is not None else (
-            OpenRouter(key, settings.openrouter_model, settings.openrouter_timeout) if key else None
+            ChatCompletions(settings.llm_base_url, key, settings.llm_model, settings.llm_timeout) if key else None
         )
 
     def complete(self, visitor_id: str, task: str, system: str, data: dict[str, Any], output: type[OUTPUT]) -> OUTPUT:
