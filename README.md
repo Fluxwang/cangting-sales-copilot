@@ -1,22 +1,31 @@
 # 澜析 · AI 销售副驾
 
-```
-frontend/   TypeScript + React + Vite + Tailwind CSS（pnpm）
-backend/    Python + FastAPI + Pydantic（uv）—— 待开发
-docs/       前端交接文档.md
-```
+澜析帮助销售林可跟进北洄河桥梁巡查项目。
 
-## 运行前端
+## 本地开发
+
+需要 Node.js 24、pnpm、Python 3.13 和 uv。分别打开两个终端，从仓库根目录运行：
+
+```bash
+cd backend
+uv run uvicorn app.main:app --reload --port 8000
+```
 
 ```bash
 cd frontend
-pnpm install
-pnpm dev          # http://localhost:5173 ，默认使用内置 mock 数据
-pnpm build        # 类型检查 + 生产构建
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-接后端：`cp .env.example .env.local`，设置 `VITE_API_BASE_URL=/api` 后重启 `pnpm dev`。
+访问 http://localhost:5173。Vite 会把 `/api` 请求转发给本地后端。
 
-接口约定见 [docs/前端交接文档.md](docs/前端交接文档.md)。
+## 容器
 
-目前只实现了桌面端（宽度 ≥ 1280）。设计稿：[Figma](https://www.figma.com/design/shrooJHhKAYrf2PKQI4hQu/)
+在仓库根目录运行 `docker compose up --build -d --wait`，然后打开 http://127.0.0.1:8000。页面与接口共用这一端口。`GET /api/health` 用于健康检查，SQLite 保存在 Compose 命名卷 `lanxi-data` 中。
+
+## 验证
+
+- 后端 HTTP 测试：`cd backend && uv run pytest`
+- 前端类型检查和构建：`cd frontend && pnpm build`
+
+接口说明见 [前端交接文档](docs/前端交接文档.md)。

@@ -1,0 +1,23 @@
+[project]
+name = "lanxi-backend"
+version = "0.1.0"
+description = "澜析 · AI 销售副驾后端"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi",
+    "httpx>=0.29.0",
+    "pydantic-settings",
+    "uvicorn",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

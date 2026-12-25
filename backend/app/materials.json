@@ -1,0 +1,559 @@
+{
+  "recording": {
+    "fileName": "1218上午_桥底下_新.m4a",
+    "recordedAt": "09:46",
+    "transcribedAt": "2026-12-18 11:32",
+    "segments": [
+      {
+        "id": "seg1",
+        "name": "片段 1 · 桥底下",
+        "duration": "03:26",
+        "audioUrl": null,
+        "lines": [
+          {
+            "id": "rec1-0000",
+            "time": "00:00",
+            "speakerId": "sp1",
+            "text": "喂喂，听着吗，我给你发定位了。你开过去了，你那个是南头，哎对一直过来，白车边上。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0013",
+            "time": "00:13",
+            "speakerId": "sp2",
+            "text": "……那根红的不是，红的那个是他们画的水尺。你别看颜色。要照片我手机里有，他们抬进去了吗？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0022",
+            "time": "00:22",
+            "speakerId": "sp1",
+            "text": "先放着吧。袁工！这个小林，沧停过来的，上回我给你讲那个水下的。她带的这个是那个样、不是样机，是里面那个头还是……",
+            "isKey": false,
+            "tag": null,
+            "correction": "转写注：沧停 → 沧汀"
+          },
+          {
+            "id": "rec1-0034",
+            "time": "00:34",
+            "speakerId": "sp3",
+            "text": "我今天就拿了两段别人同意给看的片，箱子是贺工他们的。我是林可。哎呀真是不好意思风太大了。就这座桥啊？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0046",
+            "time": "00:46",
+            "speakerId": "sp2",
+            "text": "现在脚底下这个？这个没有问题，前面绕过去，王桐桥，我们现在就卡它，另外一个，你说的另外一个南渡我现在都没列进去，那个跟那个，跟处里没谈呢。",
+            "isKey": true,
+            "tag": {
+              "label": "巡查范围",
+              "tone": "neutral"
+            },
+            "correction": "转写注：王桐桥 → 望桐桥"
+          },
+          {
+            "id": "rec1-0104",
+            "time": "01:04",
+            "speakerId": "sp1",
+            "text": "我说你今年这不是正好那个钱嘛，来都来了两边划得来，要不就干脆一趟？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0111",
+            "time": "01:11",
+            "speakerId": "sp2",
+            "text": "先把这一个拍回来我看看嘛，后面是后面。老许你把那个图点开，那个第几页来着。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0121",
+            "time": "01:21",
+            "speakerId": "sp4",
+            "text": "十七，十七。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0124",
+            "time": "01:24",
+            "speakerId": "sp3",
+            "text": "17 号墩是吧？我这图怎么上头是六，啊这到底哪边是上游？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0130",
+            "time": "01:30",
+            "speakerId": "sp4",
+            "text": "十七页，页码！等下。哎这张咋还是老的，他们昨天换给我。我发过群文件的，叫那个，最终确认版二。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0140",
+            "time": "01:40",
+            "speakerId": "sp2",
+            "text": "你们看这张照片，黑不溜秋，你要说它是七号我也相信，你说它是八号谁能……就去年这个，一百多张这种，给了我们个 U 盘，一条叫微信视频十一月什么什么，哎呀我翻死。",
+            "isKey": true,
+            "tag": {
+              "label": "去年影像问题",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec1-0158",
+            "time": "01:58",
+            "speakerId": "sp1",
+            "text": "就是画质不行。这个机器那个像素你给袁工讲一下。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0203",
+            "time": "02:03",
+            "speakerId": "sp2",
+            "text": "等一下，不光清楚，上头我怎么知道哪儿？你到时候再给我一百张我还是没办法。我拿去，他们会问这是哪一面，上次是在哪拍的，两次是不是一个位置，你说呢？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0217",
+            "time": "02:17",
+            "speakerId": "sp3",
+            "text": "咱们平常交是有没有，您那个现成表有吗？能给我个空的吗？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0223",
+            "time": "02:23",
+            "speakerId": "sp4",
+            "text": "有，桥的编号，墩的编号，哪一侧，还有那个文件名，文件名你不要给我个链接一过期，对不对。然后有一栏叫……叫病什么。",
+            "isKey": true,
+            "tag": {
+              "label": "交付链接要求",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec1-0234",
+            "time": "02:34",
+            "speakerId": "sp2",
+            "text": "先别跟她讲病害等级，这边我们检测单位自己签，他拍回来我能找着，给我取回来，原的东西我得有。去年他们拿一个画了圈的那种给我，点开就那么大。",
+            "isKey": true,
+            "tag": {
+              "label": "原件和检测边界",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec1-0250",
+            "time": "02:50",
+            "speakerId": "sp0",
+            "text": "[货车经过] ……你就写七跟八……不是今天，哦。喂？刚才信号不好。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0306",
+            "time": "03:06",
+            "speakerId": "sp1",
+            "text": "我问一下小林你那边上次是按六万八是吧，含，含上那个…… ",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec1-0312",
+            "time": "03:12",
+            "speakerId": "sp3",
+            "text": "您小点声，六八那个上回是您问我如果两个地方跑一次，大概怎么弄，我还没让他们算出差。你……等会儿车上说吧。",
+            "isKey": true,
+            "tag": {
+              "label": "旧报价未含差旅",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec1-0326",
+            "time": "03:26",
+            "speakerId": "sp2",
+            "text": "走走走，楼上说，这讲话像喊一样。",
+            "isKey": false,
+            "tag": null
+          }
+        ]
+      },
+      {
+        "id": "seg2",
+        "name": "片段 2 · 上楼看图",
+        "duration": "02:36",
+        "audioUrl": null,
+        "lines": [
+          {
+            "id": "rec2-0000",
+            "time": "00:00",
+            "speakerId": "sp1",
+            "text": "[键盘声] 你鼠标划过去。啊对，这个是袁……不是老许你发那个吗？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0008",
+            "time": "00:08",
+            "speakerId": "sp2",
+            "text": "上面那个写个八，下面是七。先看七嘛！这边平面图它印出来反着的，你那个把它转一转。",
+            "isKey": true,
+            "tag": {
+              "label": "现场注意点",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec2-0022",
+            "time": "00:22",
+            "speakerId": "sp1",
+            "text": "那下周二，二十二号，你那机器能过来吧小林？能拍上吧？",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0030",
+            "time": "00:30",
+            "speakerId": "sp3",
+            "text": "啊？我说周二之前能给您看个样子。机器过来要……那个进场的我都还没拿到。您上回电话里说一页的那个，哎袁工您说。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0038",
+            "time": "00:38",
+            "speakerId": "sp2",
+            "text": "[重叠] 就先看一页，哪一座，哪个墩，什么时间拍的，能按你这个目录点回那个视频第几分钟几秒。我现在连去年那盘子都读不了。先不提进场。最好周一发我，周二我带去例会。",
+            "isKey": true,
+            "tag": {
+              "label": "样页与进场要求",
+              "tone": "neutral"
+            },
+            "overlap": true
+          },
+          {
+            "id": "rec2-0058",
+            "time": "00:58",
+            "speakerId": "sp3",
+            "text": "周一……周一五点前我传给贺工一版，他转您。现在这个没拍的，我拿现成别的那个场景，打个样例两个字。不要别人以为我们已经来干过了。",
+            "isKey": true,
+            "tag": {
+              "label": "林可的样例承诺",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec2-0111",
+            "time": "01:11",
+            "speakerId": "sp4",
+            "text": "行啊，照片我们那个小表我中午到了给贺旭。不是你电脑上那个大表，大的有地址电话的不给，就那个小的。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0123",
+            "time": "01:23",
+            "speakerId": "sp1",
+            "text": "我这还有个事儿，用你们这个，是不是就给我们出那个桥梁的，那个检测结论也能有？我们报的时候最好写满一点。",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0133",
+            "time": "01:33",
+            "speakerId": "sp2",
+            "text": "不用，你看我这个是巡查，测什么评什么是另外签的。你们那边别弄一起了。上次就是这个章盖不下来，拖了小半个月。",
+            "isKey": true,
+            "tag": {
+              "label": "检测另签",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec2-0149",
+            "time": "01:49",
+            "speakerId": "sp3",
+            "text": "那袁工，机器的价，呃，您是想买一台以后自己拍？我把那个也放……",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0158",
+            "time": "01:58",
+            "speakerId": "sp2",
+            "text": "没这个计划。你问小贺，他们要买他们买，我这是按次的，他们上次电话不是问我能不能带个人跟着学吗？可以来嘛。",
+            "isKey": true,
+            "tag": {
+              "label": "按次巡查与跟学",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec2-0210",
+            "time": "02:10",
+            "speakerId": "sp1",
+            "text": "机器那个是我要问，另外报一下。哦对，林可你上回说那个网子的事儿，那个拦污那个，下午我给你打，邱主任那边等你回呢。",
+            "isKey": true,
+            "tag": {
+              "label": "购机与新线索",
+              "tone": "neutral"
+            }
+          },
+          {
+            "id": "rec2-0221",
+            "time": "02:21",
+            "speakerId": "sp3",
+            "text": "你说你这边还有个网子？[两个人笑] 不对，砚湖，砚湖是吧。哎那个外套是不是我刚才挂门后面……",
+            "isKey": false,
+            "tag": null
+          },
+          {
+            "id": "rec2-0232",
+            "time": "02:32",
+            "speakerId": "sp4",
+            "text": "加你了，我是许嘉禾，后面那个字是禾苗的禾啊。你要不要把这几张拍一下。",
+            "isKey": false,
+            "tag": null
+          }
+        ]
+      }
+    ],
+    "speakers": [
+      {
+        "id": "sp1",
+        "code": "1号",
+        "assignedId": "hexu",
+        "evidence": "片段2 02:10 认领购机询价"
+      },
+      {
+        "id": "sp2",
+        "code": "2号",
+        "assignedId": "yuan",
+        "evidence": "片段2 00:38 定样页"
+      },
+      {
+        "id": "sp3",
+        "code": "3号",
+        "assignedId": "linke",
+        "evidence": "片段1 00:34 自报姓名"
+      },
+      {
+        "id": "sp4",
+        "code": "4号",
+        "assignedId": "xujiahe",
+        "evidence": "片段2 02:32 自报姓名"
+      },
+      {
+        "id": "sp0",
+        "code": "不明",
+        "assignedId": "noise",
+        "evidence": "片段1 02:50 货车经过"
+      }
+    ],
+    "speakerOptions": [
+      {
+        "id": "hexu",
+        "name": "贺旭",
+        "label": "贺旭 · 代理",
+        "role": "agent"
+      },
+      {
+        "id": "yuan",
+        "name": "袁工",
+        "label": "袁工 · 业主拍板",
+        "role": "decider"
+      },
+      {
+        "id": "linke",
+        "name": "林可",
+        "label": "林可 · 我",
+        "role": "self"
+      },
+      {
+        "id": "xujiahe",
+        "name": "许嘉禾",
+        "label": "许嘉禾 · 经办",
+        "role": "staff"
+      },
+      {
+        "id": "noise",
+        "name": "不明",
+        "label": "不明 / 现场噪音",
+        "role": null
+      }
+    ]
+  },
+  "wechat": {
+    "title": "12 月 18 日｜贺旭（沅砺工程）",
+    "note": "13:46 附件为内容节选",
+    "screenshotUrls": [],
+    "messages": [
+      {
+        "id": "wx-1346",
+        "time": "13:46",
+        "sender": "贺旭",
+        "senderRole": "agent",
+        "text": "",
+        "tag": null,
+        "isRedLine": false,
+        "attachment": {
+          "fileName": "望桐桥巡查影像索引.xlsx",
+          "status": "内容节选",
+          "columns": [
+            "桥名",
+            "桥墩编号",
+            "朝向",
+            "拍摄时间",
+            "原始文件名",
+            "视频时间点",
+            "现场备注"
+          ],
+          "rows": [
+            [
+              "望桐桥",
+              "P07",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          ]
+        }
+      },
+      {
+        "id": "wx-1348",
+        "time": "13:48",
+        "sender": "贺旭",
+        "senderRole": "agent",
+        "text": "小许刚发我的。他填了个7号，你们照这个做一页就行",
+        "tag": null,
+        "isRedLine": false
+      },
+      {
+        "id": "wx-1349",
+        "time": "13:49",
+        "sender": "贺旭",
+        "senderRole": "agent",
+        "text": "公司名先别放，我拿去给袁工看下",
+        "tag": null,
+        "isRedLine": true
+      },
+      {
+        "id": "wx-1352",
+        "time": "13:52",
+        "sender": "贺旭",
+        "senderRole": "agent",
+        "text": "机器那个价单独发我哈，抬头开沅砺，别放袁工那份里",
+        "tag": null,
+        "isRedLine": true
+      },
+      {
+        "id": "wx-1407",
+        "time": "14:07",
+        "sender": "林可",
+        "senderRole": "self",
+        "text": "行。你们自己用的话，按上回那套标准包报？",
+        "tag": null,
+        "isRedLine": false
+      },
+      {
+        "id": "wx-1409",
+        "time": "14:09",
+        "sender": "贺旭",
+        "senderRole": "agent",
+        "text": "我问问我们干活的，他们还提了个什么配件，晚上回你",
+        "tag": null,
+        "isRedLine": false
+      }
+    ]
+  },
+  "memo": {
+    "title": "销售随记 · 12月18日 11:58 手机便签",
+    "originalUrl": null,
+    "items": [
+      {
+        "id": "memo-1",
+        "text": "望桐桥，群里找“最终确认版二”，17页"
+      },
+      {
+        "id": "memo-2",
+        "text": "袁工给我看去年那张，7号墩8号墩根本分不出来"
+      },
+      {
+        "id": "memo-3",
+        "text": "能不能点照片直接跳到视频那几秒？"
+      },
+      {
+        "id": "memo-4",
+        "text": "许工那个小表还没收到，催下贺工"
+      },
+      {
+        "id": "memo-5",
+        "text": "周一5点前给贺工一页，记得写样例"
+      },
+      {
+        "id": "memo-6",
+        "text": "6万8算的两座，只跑望桐怎么算？问闫姐"
+      },
+      {
+        "id": "memo-7",
+        "text": "贺工他们想自己买一台？"
+      }
+    ]
+  },
+  "card": {
+    "title": "沧汀销售系统 / 渠道跟进　CT-26110",
+    "savedAt": "2026-12-14 10:19",
+    "owner": "林可",
+    "fields": [
+      {
+        "id": "card-project",
+        "label": "项目",
+        "value": "北洄河跨河桥梁水下巡查"
+      },
+      {
+        "id": "card-agent",
+        "label": "代理单位",
+        "value": "沅砺工程服务有限公司　贺旭（工程部）"
+      },
+      {
+        "id": "card-owner",
+        "label": "业主单位",
+        "value": "澄浦市桥梁养护中心　袁工（桥管科）"
+      },
+      {
+        "id": "card-stage",
+        "label": "阶段",
+        "value": "已约现场交流"
+      },
+      {
+        "id": "card-estimate",
+        "label": "预估金额",
+        "value": "6.8 万元"
+      }
+    ],
+    "recordsTitle": "跟进记录",
+    "records": [
+      {
+        "id": "card-record-1",
+        "text": "贺工来电，望桐、南渡两座桥想一起看，问跑一趟多少钱。\n电话里说了个大概，差旅还没算。去年拍的有些照片\n对不上位置，中心那边一直在问。"
+      },
+      {
+        "id": "card-record-2",
+        "text": "12/14　约了周五上午，贺工带我去找袁工。\nS2 的彩页之前寄过了，贺工说机器价格也给他一份，\n以后不一定每次都找人来拍。"
+      }
+    ]
+  }
+}

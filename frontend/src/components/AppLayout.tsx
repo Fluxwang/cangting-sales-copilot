@@ -93,7 +93,7 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
       <div className="flex items-center gap-3">
         {project && (
           <span className="px-2 py-0.5 text-[11px]/4 font-medium text-chrome-sub">
-            <span className="text-chrome-online">●</span> 已与手机飞书同步 · {time.format(new Date(project.syncedAt))}
+            <span className="text-chrome-online">●</span> 资料截至 {time.format(new Date(project.materialsAsOf))}
           </span>
         )}
         {me.data && (

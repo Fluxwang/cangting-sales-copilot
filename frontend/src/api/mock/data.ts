@@ -437,8 +437,8 @@ for (const context of ['people', 'recording', 'wechat', 'memo', 'card']) threads
 export const db = {
   me: { name: '林可', role: '销售' } satisfies T.CurrentUser,
   projects: [
-    { id: P1, name: '北洄河桥梁巡查', peopleCount: 3, materialCount: 4, syncedAt: '2026-12-18T14:15:00+08:00' },
-    { id: P2, name: '海大水下实验室采购', peopleCount: 2, materialCount: 2, syncedAt: '2026-12-18T14:15:00+08:00' },
+    { id: P1, name: '北洄河桥梁巡查', peopleCount: 3, materialCount: 4, materialsAsOf: '2026-12-18T14:09:00+08:00' },
+    { id: P2, name: '海大水下实验室采购', peopleCount: 2, materialCount: 2, materialsAsOf: '2026-12-18T14:09:00+08:00' },
   ] satisfies T.Project[],
   followUp,
   todos,

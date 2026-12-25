@@ -34,8 +34,8 @@ export interface Project {
   name: string
   peopleCount: number
   materialCount: number
-  /** 与手机飞书最近一次同步时间，ISO 8601 */
-  syncedAt: string
+  /** 资料截止时间，ISO 8601 */
+  materialsAsOf: string
 }
 
 // ---------- 原文溯源 ----------
