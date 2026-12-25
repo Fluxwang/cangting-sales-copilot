@@ -18,13 +18,11 @@ export function WechatView() {
               <h2 className="text-sm font-bold">{log.title}</h2>
               <Chip tone="neutral">{log.note}</Chip>
             </div>
-            <Button
-              disabled={log.screenshotUrls.length === 0}
-              title={log.screenshotUrls.length ? undefined : '暂无原始截图'}
-              onClick={() => log.screenshotUrls.forEach((url) => window.open(url, '_blank', 'noopener'))}
-            >
-              <Icon name="image" />查看原始截图 ({log.screenshotUrls.length})
-            </Button>
+            {log.screenshotUrls.length > 0 && (
+              <Button onClick={() => log.screenshotUrls.forEach((url) => window.open(url, '_blank', 'noopener'))}>
+                <Icon name="image" />查看原始截图 ({log.screenshotUrls.length})
+              </Button>
+            )}
           </div>
 
           {log.messages.map((m) => (

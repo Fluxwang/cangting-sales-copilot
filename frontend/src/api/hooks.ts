@@ -20,8 +20,7 @@ export const useMemoNote = (pid: string) => useGet<T.Memo>(`${project(pid)}/mate
 export const useProjectCard = (pid: string) => useGet<T.ProjectCard>(`${project(pid)}/materials/card`)
 export const useSource = (id: string) => useGet<T.SourceDetail>(`/sources/${encodeURIComponent(id)}`)
 export const useDraft = (id: string) => useGet<T.Draft>(`/drafts/${encodeURIComponent(id)}`)
-export const useThread = (pid: string, context: T.AssistantContext) =>
-  useGet<T.AssistantThread>(`${project(pid)}/assistant/thread?context=${context}`)
+export const useThread = (pid: string) => useGet<T.AssistantThread>(`${project(pid)}/assistant/thread`)
 
 /** 写操作成功后整体失效缓存，数据量小，不做精细更新 */
 function useWrite<V, R = unknown>(run: (vars: V) => Promise<R>) {
@@ -34,8 +33,10 @@ export const useToggleTodo = (pid: string) =>
     request('PATCH', `${project(pid)}/todos/${v.id}`, { done: v.done }),
   )
 
-export const useConvertLead = (pid: string) =>
-  useWrite((id: string) => request('POST', `${project(pid)}/leads/${id}/convert`))
+export const useMarkLead = (pid: string) =>
+  useWrite((v: { id: string; marked: boolean }) => request('PATCH', `${project(pid)}/leads/${v.id}`, { marked: v.marked }))
+
+export const useResetDemo = () => useWrite(() => request('POST', '/demo/reset'))
 
 export const useAssignSpeaker = (pid: string) =>
   useWrite((v: { speakerId: string; assignedId: string }) =>
@@ -44,14 +45,17 @@ export const useAssignSpeaker = (pid: string) =>
     }),
   )
 
-export const useSendMessage = (pid: string, context: T.AssistantContext) =>
+export const useSendMessage = (pid: string) =>
   useWrite((text: string) =>
-    request('POST', `${project(pid)}/assistant/messages`, { context, text }),
+    request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, { text }),
   )
 
-export const useUpload = (pid: string) =>
-  useWrite((files: File[]) => {
-    const form = new FormData()
-    files.forEach((f) => form.append('files', f))
-    return request<T.UploadResult[]>('POST', `${project(pid)}/uploads`, form)
+export const useCheck = (pid: string) =>
+  useMutation({ mutationFn: (v: { route: T.OutboundRoute; text: string }) =>
+    request<T.CheckResult>('POST', `${project(pid)}/check`, v),
+  })
+
+export const useGenerate = (pid: string) =>
+  useMutation({ mutationFn: (v: { route: T.OutboundRoute; purpose: string }) =>
+    request<T.DraftResult>('POST', `${project(pid)}/draft`, v),
   })

@@ -21,7 +21,7 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
   const [keyOnly, setKeyOnly] = useState(false)
 
   const segment = data.segments.find((s) => s.id === params.get('segment')) ?? data.segments.at(-1)!
-  const lines = segment.lines.filter((l) => !keyOnly || l.isKey)
+  const lines = segment.lines.filter((l) => !keyOnly || l.isKey || l.id === lineId)
   const speakerOf = (id: string) => {
     const speaker = data.speakers.find((s) => s.id === id)
     const option = data.speakerOptions.find((o) => o.id === speaker?.assignedId)
@@ -46,11 +46,11 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
           </div>
         </div>
 
-        <Player key={segment.id} src={segment.audioUrl} duration={segment.duration} />
+        {segment.audioUrl && <Player key={segment.id} src={segment.audioUrl} duration={segment.duration} />}
 
         <div className="flex items-center justify-between border-t border-line pt-3">
           <b>说话人识别与手动修正</b>
-          <span className="text-[11px] text-mute">若 AI 判断有误，点击下拉手动改选人物，整篇转写与红线将自动联动更新</span>
+          <span className="text-[11px] text-mute">修正会更新转写和出处。预先整理的红线和人物判断不会重新生成。</span>
         </div>
         <div className="grid grid-cols-5 gap-2.5">
           {data.speakers.map((s) => (
@@ -102,10 +102,13 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
               <b className={cx('text-[11px]', active ? 'text-brand' : 'text-mute')}>[{l.time}]</b>
               <span className="w-[116px] shrink-0">
                 <PersonChip role={speaker.role}>
-                  {speaker.code} · {speaker.name}{l.overlap && ' [重叠]'}
+                  {speaker.code} · {speaker.name}
                 </PersonChip>
               </span>
-              <p className={cx('flex-1', active && 'font-medium')}>{l.text}</p>
+              <div className={cx('flex-1', active && 'font-medium')}>
+                <p>{l.text}</p>
+                {l.correction && <p className="text-[11px] text-mute">{l.correction}</p>}
+              </div>
               {l.tag && <TagChip tag={l.tag} raised={active} />}
             </div>
           )

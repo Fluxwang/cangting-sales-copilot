@@ -1,5 +1,5 @@
 import { useParams } from 'react-router'
-import { useConvertLead, useFollowUp, useToggleTodo, useTodos } from '../api/hooks'
+import { useMarkLead, useFollowUp, useToggleTodo, useTodos } from '../api/hooks'
 import { Icon } from '../components/icons'
 import { SourceChips, useOverlay } from '../components/overlay'
 import { Button, Card, Chip, cx, Query, TagChip } from '../components/ui'
@@ -24,7 +24,8 @@ export function FollowUpPage() {
 }
 
 function Overview({ data, projectId }: { data: FollowUp; projectId: string }) {
-  const convert = useConvertLead(projectId)
+  const mark = useMarkLead(projectId)
+  const { toast } = useOverlay()
   const single = data.tracks.length === 1
 
   return (
@@ -39,7 +40,7 @@ function Overview({ data, projectId }: { data: FollowUp; projectId: string }) {
             <div key={alert.id} className="flex items-start gap-2.5">
               <TagChip tag={alert.tag} />
               <p className="flex-1 text-sub">{alert.text}</p>
-              <SourceChips sources={alert.sources} />
+              <div className="flex max-w-[35%] flex-wrap gap-1"><SourceChips sources={alert.sources} /></div>
             </div>
           ))}
         </Card>
@@ -63,10 +64,15 @@ function Overview({ data, projectId }: { data: FollowUp; projectId: string }) {
         <Card key={lead.id} className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Chip tone="neutral">潜在新线索</Chip>
-            <p className="font-medium text-sub">{lead.text}</p>
+            <div className="space-y-1.5">
+              <p className="font-medium text-sub">{lead.text}</p>
+              <div className="flex flex-wrap gap-1.5"><SourceChips sources={lead.sources} /></div>
+            </div>
           </div>
-          <Button disabled={lead.converted || convert.isPending} onClick={() => convert.mutate(lead.id)}>
-            {lead.converted ? '已转为新项目' : '+ 转为新项目'}
+          <Button disabled={mark.isPending} onClick={() => mark.mutate(
+            { id: lead.id, marked: !lead.marked }, { onError: (e) => toast(e.message) },
+          )}>
+            {lead.marked ? '取消待跟进' : '标记为待跟进'}
           </Button>
         </Card>
       ))}
@@ -107,14 +113,25 @@ function TrackCard({ track, wide }: { track: Track; wide: boolean }) {
 }
 
 function TodoList({ groups, projectId }: { groups: TodoGroup[]; projectId: string }) {
+  const { compose } = useOverlay()
   const pending = groups.flatMap((g) => g.items).filter((t) => !t.done).length
   return (
     <div className="space-y-3.5">
       <div className="flex items-center justify-between">
         <h2 className="text-[15px]/[23px] font-bold">待办清单</h2>
-        <Chip tone="neutral">{pending} 项待处理</Chip>
+        <div className="flex items-center gap-2">
+          <Chip tone="neutral">{pending} 项待处理</Chip>
+          <Button variant="primary" onClick={() => compose()}>写外发内容</Button>
+        </div>
       </div>
-      {groups.map((group) => (
+      {groups.map((group) => group.id === 'auto' ? (
+        <details key={group.id} className="rounded-md bg-soft p-2.5">
+          <summary className="cursor-pointer font-bold text-mute">{group.label} · {group.items.filter((item) => item.done).length} 项</summary>
+          <div className="mt-2 space-y-2">
+            {group.items.map((todo) => <TodoItem key={todo.id} todo={todo} urgent={false} projectId={projectId} />)}
+          </div>
+        </details>
+      ) : (
         <section key={group.id} className="space-y-2">
           {group.label && (
             <h3 className={cx('flex items-center gap-1 text-[11px]/[17px] font-bold', group.tone === 'neutral' ? 'text-sub' : toneText[group.tone])}>
@@ -139,24 +156,21 @@ function TodoItem({ todo, urgent, projectId }: { todo: Todo; urgent: boolean; pr
 
   return (
     <div className={cx('space-y-1.5 rounded-lg p-2.5', urgent && !done ? 'bg-warn-soft' : 'bg-soft')}>
-      <label className="flex cursor-pointer items-start gap-2">
-        <input
-          type="checkbox"
-          checked={done}
-          disabled={toggle.isPending}
-          onChange={(e) => toggle.mutate({ id: todo.id, done: e.target.checked }, { onError: (err) => toast(err.message) })}
-          className="mt-0.5 size-[15px] shrink-0 accent-success"
-        />
-        <span className={cx('text-xs/[18px]', done ? 'text-mute line-through' : 'font-bold')}>{todo.title}</span>
-      </label>
+      <div className="flex items-start justify-between gap-2">
+        <label className="flex cursor-pointer items-start gap-2">
+          <input
+            type="checkbox"
+            checked={done}
+            disabled={toggle.isPending}
+            onChange={(e) => toggle.mutate({ id: todo.id, done: e.target.checked }, { onError: (err) => toast(err.message) })}
+            className="mt-0.5 size-[15px] shrink-0 accent-success"
+          />
+          <span className={cx('text-xs/[18px]', done ? 'text-mute line-through' : 'font-bold')}>{todo.title}</span>
+        </label>
+        {todo.draftId && !done && <Button className="shrink-0" onClick={() => openDraft(todo.draftId!)}>打开草稿</Button>}
+      </div>
       <p className="text-[11px]/4 text-sub">{todo.description}</p>
-      {todo.action && todo.draftId && !done && (
-        <div className="flex justify-end">
-          <Button variant={todo.action === 'copy' ? 'primary' : 'outline'} onClick={() => openDraft(todo.draftId!)}>
-            {todo.action === 'copy' ? '复制话术' : '防雷核对 & 复制'}
-          </Button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-1"><SourceChips sources={todo.sources} /></div>
     </div>
   )
 }

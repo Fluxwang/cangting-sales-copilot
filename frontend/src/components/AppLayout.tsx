@@ -1,29 +1,23 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
-import { useMe, useProjects } from '../api/hooks'
+import { NavLink, Outlet, useParams } from 'react-router'
+import { useMe, useProjects, useResetDemo } from '../api/hooks'
 import panelOpenIcon from '../assets/panel-right-open.svg'
 import sparkleIcon from '../assets/sparkle-chrome-sm.svg'
-import type { AssistantContext } from '../types/api'
 import { AssistantSidebar } from './AssistantSidebar'
-import { OverlayProvider } from './overlay'
+import { OverlayProvider, useOverlay } from './overlay'
 import { cx } from './ui'
-
-function useAssistantContext(): AssistantContext {
-  const [, , , section, category] = useLocation().pathname.split('/')
-  if (section === 'people') return 'people'
-  if (section === 'materials') return (category as AssistantContext | undefined) ?? 'recording'
-  return 'follow_up'
-}
 
 export function AppLayout() {
   const { projectId = '' } = useParams()
-  const context = useAssistantContext()
-  // 放在这里而不是侧栏内：侧栏随页面切换重建，收起状态要保留
   const [assistantOpen, setAssistantOpen] = useState(true)
 
   return (
     <OverlayProvider>
-      <div className="flex h-screen">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-card px-6 text-center min-[1280px]:hidden">
+        <h1 className="text-lg font-bold">请用电脑访问</h1>
+        <p className="text-sub">澜析的演示需要更宽的屏幕。</p>
+      </div>
+      <div className="hidden h-screen min-[1280px]:flex">
         <div className="flex min-w-0 flex-1 flex-col">
           <Header projectId={projectId} assistantOpen={assistantOpen} onExpandAssistant={() => setAssistantOpen(true)} />
           <main className="min-h-0 flex-1 overflow-y-auto">
@@ -31,9 +25,7 @@ export function AppLayout() {
           </main>
         </div>
         <AssistantSidebar
-          key={`${projectId}/${context}`}
           projectId={projectId}
-          context={context}
           open={assistantOpen}
           onCollapse={() => setAssistantOpen(false)}
         />
@@ -42,7 +34,10 @@ export function AppLayout() {
   )
 }
 
-const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Shanghai' })
+const time = new Intl.DateTimeFormat('en-US', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Shanghai',
+})
+const formatCutoff = (value: string) => time.format(new Date(value)).replace(',', '')
 
 function Header({ projectId, assistantOpen, onExpandAssistant }: {
   projectId: string
@@ -51,7 +46,8 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
 }) {
   const projects = useProjects()
   const me = useMe()
-  const navigate = useNavigate()
+  const reset = useResetDemo()
+  const { toast } = useOverlay()
   const project = projects.data?.find((p) => p.id === projectId)
 
   const tabs = [
@@ -68,14 +64,7 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
           <span className="text-[15px] font-bold text-chrome-text">澜析</span>
         </div>
         <span className="h-[18px] w-px bg-chrome-raised" />
-        <select
-          aria-label="切换项目"
-          value={projectId}
-          onChange={(e) => navigate(`/projects/${e.target.value}/follow-up`)}
-          className="field-sizing-content rounded-md bg-chrome-raised px-2.5 py-1.5 text-[13px]/5 font-bold text-chrome-text"
-        >
-          {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        {project && <span className="rounded-md bg-chrome-raised px-2.5 py-1.5 text-[13px]/5 font-bold text-chrome-text">{project.name}</span>}
         <nav className="flex h-full gap-6">
           {tabs.map(([path, label]) => (
             <NavLink
@@ -93,12 +82,24 @@ function Header({ projectId, assistantOpen, onExpandAssistant }: {
       <div className="flex items-center gap-3">
         {project && (
           <span className="px-2 py-0.5 text-[11px]/4 font-medium text-chrome-sub">
-            <span className="text-chrome-online">●</span> 资料截至 {time.format(new Date(project.materialsAsOf))}
+            <span className="text-chrome-online">●</span> 资料截至 {formatCutoff(project.materialsAsOf)}
           </span>
         )}
         {me.data && (
           <span className="rounded-[14px] bg-chrome-raised px-2.5 py-1 font-medium text-chrome-text">{me.data.name} · {me.data.role}</span>
         )}
+        <button
+          type="button"
+          disabled={reset.isPending}
+          onClick={() => {
+            if (window.confirm('重置当前访客的待办、线索、说话人和对话？')) {
+              reset.mutate(undefined, { onSuccess: () => toast('已重置演示'), onError: (e) => toast(e.message) })
+            }
+          }}
+          className="rounded-md bg-chrome-raised px-2.5 py-1 text-chrome-text hover:bg-brand"
+        >
+          重置演示
+        </button>
         {!assistantOpen && (
           // 只在点击「收起」后出现，autoFocus 让键盘焦点接着落在这里
           <button

@@ -8,8 +8,11 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .assistant import Assistant, DraftRequest, Question
 from .curated import build_curated
 from .materials import Materials
+from .model import ModelCalls, ModelClient
+from .review import CheckRequest, Reviewer
 from .settings import Settings
 from .store import COOKIE_AGE, COOKIE_NAME, Store
 
@@ -43,12 +46,15 @@ PROJECT_ID = 'beihui-bridge'
 MATERIALS_AS_OF = '2026-12-18T14:09:00+08:00'
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, model: ModelClient | None = None) -> FastAPI:
     settings = settings or Settings()
     frontend_dir = settings.frontend_dir
     materials = Materials()
     follow_up, todos, drafts, people, red_lines, card_updates = build_curated(materials)
     store = Store(settings.database_path)
+    calls = ModelCalls(store, settings, model)
+    reviewer = Reviewer(materials, calls)
+    assistant = Assistant(materials, store, calls, reviewer)
 
     def require_project(project_id: str):
         if project_id != PROJECT_ID:
@@ -201,14 +207,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store.reset(visitor_id)
         return {'status': 'ok'}
 
+    @api.post('/projects/{project_id}/check')
+    def check(project_id: str, body: CheckRequest, visitor_id: str = Depends(visitor)):
+        require_project(project_id)
+        return reviewer.check(visitor_id, body)
+
+    @api.post('/projects/{project_id}/draft')
+    def draft(project_id: str, body: DraftRequest, visitor_id: str = Depends(visitor)):
+        require_project(project_id)
+        return assistant.draft(visitor_id, body)
+
+    @api.get('/projects/{project_id}/assistant/thread')
+    def thread(project_id: str, visitor_id: str = Depends(visitor)):
+        require_project(project_id)
+        _, messages = store.thread(visitor_id)
+        return {'messages': messages}
+
+    @api.post('/projects/{project_id}/assistant/messages')
+    def message(project_id: str, body: Question, visitor_id: str = Depends(visitor)):
+        require_project(project_id)
+        return assistant.ask(visitor_id, body)
+
+    @app.api_route('/api', methods=['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'], include_in_schema=False)
+    def api_root():
+        raise HTTPException(404, '接口不存在')
+
     app.mount('/api', api)
     if (frontend_dir / 'assets').is_dir():
         app.mount('/assets', StaticFiles(directory=frontend_dir / 'assets'))
 
     @app.api_route('/{path:path}', methods=['GET', 'HEAD'], include_in_schema=False)
     def frontend(path: str, request: Request) -> FileResponse:
-        if path == 'api':
-            raise HTTPException(404, '接口不存在')
         if path == 'assets' or path.startswith('assets/'):
             raise HTTPException(404, '静态文件不存在')
         index = frontend_dir / 'index.html'

@@ -1,8 +1,7 @@
-import { NavLink, Outlet, useLocation, useParams } from 'react-router'
+import { NavLink, Outlet, useParams } from 'react-router'
 import { useMaterials } from '../../api/hooks'
 import { Icon, type IconName } from '../../components/icons'
-import { Button, cx, Query } from '../../components/ui'
-import { useFileUpload } from '../../components/useFileUpload'
+import { cx, Query } from '../../components/ui'
 import type { MaterialCategory } from '../../types/api'
 
 const LABELS: Record<MaterialCategory, { icon: IconName; label: string }> = {
@@ -15,8 +14,6 @@ const LABELS: Record<MaterialCategory, { icon: IconName; label: string }> = {
 export function MaterialsPage() {
   const { projectId = '' } = useParams()
   const query = useMaterials(projectId)
-  const files = useFileUpload(projectId)
-  const onRecording = useLocation().pathname.endsWith('/recording')
 
   return (
     <div className="flex min-h-full flex-col gap-3.5 px-6 pt-4.5 pb-5">
@@ -37,10 +34,6 @@ export function MaterialsPage() {
                   </NavLink>
                 ))}
               </nav>
-              <Button variant={onRecording ? 'primary' : 'outline'} onClick={() => files.pick()}>
-                {onRecording ? '+ 上传录音 / 导入资料' : '+ 导入资料'}
-              </Button>
-              {files.input}
             </div>
             <Outlet />
           </>

@@ -84,12 +84,16 @@ function Avatar({ person, className }: { person: Person; className: string }) {
 }
 
 function Opening({ person, className }: { person: Person; className?: string }) {
-  const { copy } = useOverlay()
+  const { compose, copy } = useOverlay()
   return (
     <div className={cx('space-y-1 rounded-md bg-brand-soft px-2.5 py-2', className)}>
       <div className="flex items-center justify-between gap-2">
         <b className="text-[11px] text-brand">{person.opening.title}</b>
-        <Button onClick={() => void copy(person.opening.text, `已复制给${person.name}的开场白`)}>复制开场白</Button>
+        {person.route ? (
+          <Button onClick={() => compose(person.route!, person.opening.text)}>给{person.name}写内容</Button>
+        ) : (
+          <Button onClick={() => void copy(person.opening.text)}>复制开场白</Button>
+        )}
       </div>
       <p className="text-xs/[18px] text-sub">「{person.opening.text}」</p>
     </div>
@@ -113,6 +117,7 @@ function PrimaryCard({ person }: { person: Person }) {
         <PersonChip role={person.role}>{person.badge}</PersonChip>
       </div>
       <p className="text-sub">{person.summary}</p>
+      <div className="flex flex-wrap gap-1.5"><SourceChips sources={person.sources} /></div>
       {person.painPoint && (
         <div className="space-y-1 rounded-md bg-soft px-2.5 py-2">
           <div className="flex items-center justify-between">
@@ -124,11 +129,11 @@ function PrimaryCard({ person }: { person: Person }) {
       )}
       {person.redLines.length > 0 && (
         <div className="space-y-1 rounded-md bg-danger-soft px-2.5 py-2">
-          <b className="flex items-center gap-1 text-[11px] text-danger"><Icon name="ban" />绝对红线（沟通避雷）</b>
+          <b className="flex items-center gap-1 text-[11px] text-danger"><Icon name="ban" />给袁工的红线</b>
           {person.redLines.map((r) => (
             <div key={r.text} className="flex items-center justify-between gap-2">
               <p className="text-xs/[18px] text-danger-deep">•&nbsp; {r.text}</p>
-              {r.source && <SourceChips sources={[r.source]} />}
+              <div className="flex flex-wrap gap-1"><SourceChips sources={r.sources} /></div>
             </div>
           ))}
         </div>
@@ -149,6 +154,7 @@ function SecondaryCard({ person }: { person: Person }) {
           <PersonChip role={person.role}>{person.badge}</PersonChip>
         </div>
         <p className="text-xs/[18px] text-sub">{person.summary}</p>
+        <div className="flex flex-wrap gap-1.5"><SourceChips sources={person.sources} /></div>
       </div>
       <Opening person={person} className="flex-1" />
     </Card>

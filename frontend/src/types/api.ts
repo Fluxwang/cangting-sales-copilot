@@ -55,7 +55,7 @@ export interface SourceDetail {
   /** 录音内时间点 "00:38" 或消息时间 "13:52" */
   time: string
   speaker: string
-  flag?: string
+  flag?: string | null
   quote: string
   /** 播放时前端会从 time 处开始（仅录音） */
   audioUrl: string | null
@@ -87,7 +87,8 @@ export interface Track {
 export interface Lead {
   id: string
   text: string
-  converted: boolean
+  marked: boolean
+  sources: SourceRef[]
 }
 
 export interface FollowUp {
@@ -105,8 +106,7 @@ export interface Todo {
   title: string
   description: string
   done: boolean
-  /** 按钮类型：直接复制话术 / 外发前防雷核对 */
-  action: 'copy' | 'check' | null
+  sources: SourceRef[]
   draftId: string | null
 }
 
@@ -117,17 +117,37 @@ export interface TodoGroup {
   items: Todo[]
 }
 
+export type OutboundRoute = 'to_hexu' | 'via_hexu' | 'direct_yuan'
+
 export interface Draft {
   id: string
   title: string
-  badge: Tag
-  /** context：自动附带的上下文；check：发送前红线体检 */
-  kind: 'context' | 'check'
-  checksTitle: string
-  checks: string[]
+  route: OutboundRoute | null
   content: string
-  footnote: string
-  confirmLabel: string
+}
+
+export interface CheckIssue {
+  ruleId: string
+  level: 'block' | 'reminder' | 'confirm'
+  basis: 'red_line' | 'commitment' | 'inference' | 'keyword'
+  quote: string
+  /** 按 Unicode 码点计数，end 不包含在区间内 */
+  start: number
+  end: number
+  reason: string
+  sources: SourceRef[]
+  replacement: string | null
+}
+
+export interface CheckResult {
+  status: 'complete' | 'keywords'
+  issues: CheckIssue[]
+  reason: string | null
+}
+
+export interface DraftResult {
+  text: string
+  check: CheckResult
 }
 
 // ---------- 关键人物 ----------
@@ -143,8 +163,10 @@ export interface Person {
   role: PersonRole
   badge: string
   summary: string
+  route: OutboundRoute | null
+  sources: SourceRef[]
   painPoint: { text: string; sources: SourceRef[] } | null
-  redLines: { text: string; source: SourceRef | null }[]
+  redLines: { id: string; text: string; basis: 'red_line'; sources: SourceRef[] }[]
   opening: { title: string; text: string }
 }
 
@@ -191,6 +213,7 @@ export interface TranscriptLine {
   time: string
   speakerId: string
   overlap?: boolean
+  correction?: string
   text: string
   tag: Tag | null
   isKey: boolean
@@ -225,50 +248,29 @@ export interface WechatLog {
 
 export interface Memo {
   title: string
-  summary: string
   originalUrl: string | null
-  items: { id: string; text: string; done: boolean; tag: Tag }[]
+  items: { id: string; text: string }[]
 }
 
 export interface ProjectCard {
   title: string
   savedAt: string
   owner: string
-  overrideNote: string
-  fields: { label: string; value: string; previous?: string; source?: SourceRef }[]
+  fields: { id: string; label: string; value: string }[]
   recordsTitle: string
-  records: { id: string; text: string; tag: Tag; source: SourceRef | null }[]
+  records: { id: string; text: string }[]
+  updates: { lineId: string; text: string; sources: SourceRef[] }[]
 }
 
 // ---------- AI 助手 ----------
-
-export type AssistantContext = 'follow_up' | 'people' | MaterialCategory
-
-export interface AssistantAction {
-  id: string
-  label: string
-  primary: boolean
-  /** 有值则打开话术弹窗，否则把 label 作为消息发给助手 */
-  draftId: string | null
-}
 
 export interface AssistantMessage {
   id: string
   role: 'user' | 'assistant'
   text: string
-  attachmentName?: string
-  actions?: AssistantAction[]
+  sources: SourceRef[]
 }
 
 export interface AssistantThread {
-  notice: { title: string; text: string; tone: Tone } | null
   messages: AssistantMessage[]
-  inputPlaceholder: string
-  dropHint: string
-}
-
-export interface UploadResult {
-  id: string
-  fileName: string
-  status: 'processing' | 'done' | 'failed'
 }
