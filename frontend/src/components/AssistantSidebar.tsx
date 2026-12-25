@@ -43,9 +43,11 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
 
   const submit = (value: string, fromInput = false) => {
     if (!value.trim() || send.isPending) return
+    // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
+    if (fromInput) setText('')
     send.mutate(value.trim(), {
-      onSuccess: () => {
-        if (fromInput) setText((current) => current === value ? '' : current)
+      onError: () => {
+        if (fromInput) setText((current) => current || value)
       },
     })
   }
