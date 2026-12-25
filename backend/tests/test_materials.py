@@ -68,4 +68,4 @@ def test_curated_red_lines_and_drafts_match_source_and_recipient(tmp_path):
         assert purchase['route'] == 'to_hexu' and '购机报价' in purchase['content']
         assert client.get('/api/drafts/pricing').json()['route'] is None
         context = client.get('/api/drafts/rnd').json()['context']
-        assert [source['id'] for item in context for source in item['sources']] == ['memo-3', 'rec2-0038']
+        assert [item['source']['id'] for item in context] == ['memo-3', 'wx-1409']

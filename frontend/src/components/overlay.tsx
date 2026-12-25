@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useCheck, useDraft, useGenerate, useSource } from '../api/hooks'
 import type { CheckIssue, CheckResult, Draft, OutboundRoute, SourceRef } from '../types/api'
 import { Icon } from './icons'
+import { Field, Modal, Notice } from './Modal'
 import { Button, Chip, cx, Query, TagChip } from './ui'
 
 type Editor = { id: string } | { route: OutboundRoute; content: string }
@@ -127,6 +128,20 @@ export function SourceChips({ sources }: { sources: SourceRef[] }) {
   ))
 }
 
+/** 嵌在句子里的出处，点开同样显示原话 */
+function SourceLink({ source }: { source: SourceRef }) {
+  const { openSource } = useOverlay()
+  return (
+    <button
+      type="button"
+      onClick={(e) => openSource(source.id, e.currentTarget.getBoundingClientRect())}
+      className="text-brand underline decoration-brand-line underline-offset-2 hover:decoration-brand"
+    >
+      {source.label}
+    </button>
+  )
+}
+
 const toSeconds = (time: string) => time.split(':').reduce((total, part) => total * 60 + Number(part), 0)
 
 const POPOVER_WIDTH = 396
@@ -199,32 +214,23 @@ function SourcePopover({ id, anchor, onClose, onLocate }: {
   )
 }
 
-function DraftModal({ editor, hidden, onClose }: { editor: Editor; hidden: boolean; onClose: () => void }) {
+function DraftModal({ editor, ...shell }: { editor: Editor; hidden: boolean; onClose: () => void }) {
+  return 'id' in editor
+    ? <SavedDraft id={editor.id} {...shell} />
+    : <DraftForm draft={{ id: '', title: '写外发内容', badge: null, context: [], ...editor }} {...shell} />
+}
+
+function SavedDraft({ id, hidden, onClose }: { id: string; hidden: boolean; onClose: () => void }) {
+  const query = useDraft(id)
+  if (query.data) return <DraftForm draft={query.data} hidden={hidden} onClose={onClose} />
   return (
-    <div className={cx('fixed inset-0 z-40 items-center justify-center bg-ink/30 p-6', hidden ? 'hidden' : 'flex')} onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="外发内容"
-        className="max-h-full w-[620px] overflow-y-auto rounded-xl border border-line bg-card px-5 py-4.5 shadow-[0_12px_32px_#15262a1f]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {'id' in editor ? (
-          <SavedDraft id={editor.id} onClose={onClose} />
-        ) : (
-          <DraftForm draft={{ id: '', title: '写外发内容', badge: null, context: [], ...editor }} onClose={onClose} />
-        )}
-      </div>
-    </div>
+    <Modal label="外发内容" title="草稿" hidden={hidden} onClose={onClose}>
+      <Query query={query}>{() => null}</Query>
+    </Modal>
   )
 }
 
-function SavedDraft({ id, onClose }: { id: string; onClose: () => void }) {
-  const query = useDraft(id)
-  return <Query query={query}>{(draft) => <DraftForm draft={draft} onClose={onClose} />}</Query>
-}
-
-const control = 'block w-full rounded-lg border border-line-strong bg-card px-3 py-2.5 text-xs/5 outline-brand'
+const control = 'block w-full rounded-lg border border-line-strong bg-card px-3 text-xs/5 outline-brand'
 
 const levels = { block: '拦截', reminder: '提醒', confirm: '待人工确认' }
 const bases = { red_line: '红线', commitment: '林可的承诺', inference: '推断', keyword: '关键词' }
@@ -233,7 +239,7 @@ function HighlightedText({ text, issues }: { text: string; issues: CheckIssue[] 
   const chars = Array.from(text)
   const boundaries = [...new Set([0, chars.length, ...issues.flatMap((item) => [item.start, item.end])])].sort((a, b) => a - b)
   return (
-    <p aria-label="已标注的外发内容" className="rounded-md bg-soft px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+    <p aria-label="已标注的外发内容" className="rounded-md bg-card px-2.5 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
       {boundaries.slice(0, -1).map((start, index) => {
         const end = boundaries[index + 1]
         const quote = chars.slice(start, end).join('')
@@ -245,7 +251,50 @@ function HighlightedText({ text, issues }: { text: string; issues: CheckIssue[] 
   )
 }
 
-function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+function CheckReport({ report, text, onAdopt }: { report: CheckResult; text: string; onAdopt: (item: CheckIssue) => void }) {
+  const { status, issues, reason, routingReminder } = report
+  const blocks = issues.filter((item) => item.level === 'block').length
+  const [tone, title] = status === 'keywords' ? ['warn', 'AI 语义检查未完成，以下仅为关键词结果'] as const
+    : blocks ? ['danger', `发送前把关（拦截 ${blocks} 项）`] as const
+    : issues.length ? ['warn', `发送前把关（提醒 ${issues.length} 项）`] as const
+    : ['success', '发送前把关'] as const
+
+  return (
+    <div aria-live="polite">
+      <Notice tone={tone} title={title}>
+        {status === 'keywords' && reason && <p>{reason}</p>}
+        {status === 'complete' && issues.length === 0 && <p><span className="text-success">✓</span> 未发现问题</p>}
+        {routingReminder && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip tone="warn" raised>推断</Chip>
+            <p>{routingReminder.reason}</p>
+            <SourceChips sources={routingReminder.sources} />
+          </div>
+        )}
+        {issues.length > 0 && <HighlightedText text={text} issues={issues} />}
+        {issues.map((item) => (
+          <div key={`${item.ruleId}-${item.start}-${item.end}-${item.level}`} className="space-y-1.5 rounded-md bg-card px-2.5 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip tone={item.level === 'block' ? 'danger' : 'warn'}>{levels[item.level]}</Chip>
+              <span className="text-mute">{bases[item.basis]}</span>
+              <span className="font-bold [overflow-wrap:anywhere]">「{item.quote}」</span>
+            </div>
+            <p>{item.reason}</p>
+            <div className="flex flex-wrap items-center gap-1.5"><SourceChips sources={item.sources} /></div>
+            {item.replacement !== null && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md bg-soft px-2 py-1.5">
+                <p className="flex-1">{item.replacement || '删除这段文字'}</p>
+                <Button onClick={() => onAdopt(item)}>采用改法</Button>
+              </div>
+            )}
+          </div>
+        ))}
+      </Notice>
+    </div>
+  )
+}
+
+function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; onClose: () => void }) {
   const { projectId = '' } = useParams()
   const { copy, toast } = useOverlay()
   const check = useCheck(projectId)
@@ -282,7 +331,7 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   }
 
   const runGeneration = () => {
-    if (!route || busy) return
+    if (!route || busy || !purpose.trim()) return
     const requestedVersion = version.current
     generate.mutate({ route, purpose }, {
       onSuccess: (response) => {
@@ -301,113 +350,79 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
     : draft.id ? '预先整理的草稿（可直接编辑微调）' : '外发内容'
 
   return (
-    <div className="space-y-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[15px]/[23px] font-bold">{draft.title}</h2>
-          {route ? (
-            <Chip tone="private">{ROUTES.find(([value]) => value === route)![1]}</Chip>
-          ) : draft.badge && <TagChip tag={draft.badge} />}
-        </div>
-        <button type="button" aria-label="关闭" className="text-[13px] text-mute" onClick={onClose}>✕</button>
-      </div>
-      {draft.context.length > 0 && (
-        <section className="space-y-1.5 rounded-lg bg-soft px-3 py-2.5">
-          <h3 className="text-[11px] font-bold">相关上下文 · 预先整理</h3>
-          {draft.context.map((item) => (
-            <div key={item.text} className="flex flex-wrap items-center gap-1.5">
-              <p><span className="text-success">✓</span> {item.text}</p>
-              <SourceChips sources={item.sources} />
-            </div>
-          ))}
-        </section>
-      )}
-      {route && (
+    <Modal
+      label="外发内容"
+      title={draft.title}
+      hidden={hidden}
+      onClose={onClose}
+      badge={route
+        ? <Chip tone="private">{ROUTES.find(([value]) => value === route)![1]}</Chip>
+        : draft.badge && <TagChip tag={draft.badge} />}
+      footnote={route ? '确认无误后复制发送' : '复制后直接粘贴发送即可'}
+      actions={(
         <>
-          <label className="block space-y-1">
-            <span className="font-bold text-sub">去向</span>
-            <select value={route} className={control} onChange={(e) => {
+          <Button size="md" onClick={onClose}>取消</Button>
+          {route && (
+            <Button size="md" onClick={runCheck} disabled={busy || !content.trim()}>
+              {check.isPending ? '检查中…' : '检查'}
+            </Button>
+          )}
+          <Button size="md" variant="primary" disabled={!content.trim()} onClick={() => void copy(content)}>
+            <Icon name="copy" className="size-[13px]" />
+            {blocked ? '仍要复制' : route ? '复制话术' : '一键复制话术'}
+          </Button>
+        </>
+      )}
+    >
+      {route && (
+        <form className="flex shrink-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); runGeneration() }}>
+          <Field label="去向" className="w-[156px]">
+            <select value={route} className={cx(control, 'h-8')} onChange={(e) => {
               version.current += 1
               setRoute(e.target.value as OutboundRoute)
             }}>
               {ROUTES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-          </label>
-          <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); runGeneration() }}>
-            <label className="flex-1 space-y-1">
-              <span className="font-bold text-sub">沟通目的</span>
-              <input className={control} value={purpose} onChange={(e) => {
-                latestPurpose.current = e.target.value
-                setPurpose(e.target.value)
-              }} />
-            </label>
-            <Button size="md" type="submit" disabled={busy || !purpose.trim()}>
-              {generate.isPending ? '起草中…' : 'AI 起草'}
-            </Button>
-          </form>
-          {generate.error && <p role="alert" className="text-danger">{generate.error.message}</p>}
-        </>
+          </Field>
+          <Field label="沟通目的" className="min-w-0 flex-1">
+            <input className={cx(control, 'h-8')} value={purpose} onChange={(e) => {
+              latestPurpose.current = e.target.value
+              setPurpose(e.target.value)
+            }} />
+          </Field>
+          <Button size="md" type="submit" className="h-8" disabled={busy || !purpose.trim()}>
+            {generate.isPending ? '起草中…' : 'AI 起草'}
+          </Button>
+        </form>
       )}
-      <label className="block space-y-1">
-        <span className="font-bold text-sub">{contentLabel}</span>
+      {generate.error && <p role="alert" className="text-danger">{generate.error.message}</p>}
+      {draft.context.length > 0 && (
+        <Notice title="已附带上下文（预先整理）">
+          {draft.context.map((item) => (
+            <p key={item.source.id}>
+              <span className="text-success">✓</span> {item.lead}{' '}
+              <SourceLink source={item.source} />
+              {item.text}
+            </p>
+          ))}
+        </Notice>
+      )}
+      {check.error && <p role="alert" className="text-danger">{check.error.message}</p>}
+      {result && !valid && <p role="status" className="shrink-0 rounded-lg bg-warn-soft px-3 py-2">内容或去向已更改，旧结果已失效。请重新检查。</p>}
+      {report && <CheckReport report={report} text={content} onAdopt={adopt} />}
+      {route && !result && (
+        <Notice title="发送前把关">
+          <p className="text-mute">{check.isPending ? '正在对照红线…' : '尚未检查。点「检查」后在这里显示结果。'}</p>
+        </Notice>
+      )}
+      <Field label={contentLabel}>
         <textarea
-          autoFocus
-          rows={5}
+          autoFocus={!draft.content}
           value={content}
           onChange={(e) => changeText(e.target.value)}
-          className={cx(control, 'min-h-28 resize-y')}
+          className={cx(control, 'field-sizing-content max-h-64 min-h-[102px] resize-none py-2.5')}
         />
-      </label>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="mr-auto text-[11px] text-mute">{route ? '确认无误后复制发送' : '复制后直接粘贴发送即可'}</span>
-        <Button size="md" onClick={onClose}>取消</Button>
-        {route && (
-          <Button size="md" onClick={runCheck} disabled={busy || !content.trim()}>
-            {check.isPending ? '检查中…' : '检查'}
-          </Button>
-        )}
-        <Button size="md" variant="primary" disabled={!content.trim()} onClick={() => void copy(content)}>
-          <Icon name="copy" />{blocked ? '仍要复制' : '复制'}
-        </Button>
-      </div>
-      {check.error && <p role="alert" className="text-danger">{check.error.message}</p>}
-      {result && !valid && <p role="status" className="rounded-md bg-warn-soft px-3 py-2">内容或去向已更改，旧结果已失效。请重新检查。</p>}
-      {report?.routingReminder && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-soft px-3 py-2">
-          <Chip tone="warn">推断</Chip>
-          <p>{report.routingReminder.reason}</p>
-          <SourceChips sources={report.routingReminder.sources} />
-        </div>
-      )}
-      {report && (
-        <section className="space-y-2" aria-label="检查结果" aria-live="polite">
-          {report.status === 'keywords' && (
-            <div className="rounded-md bg-warn-soft px-3 py-2">
-              <p className="font-bold">AI 语义检查未完成，以下仅为关键词结果</p>
-              {report.reason && <p className="mt-1">{report.reason}</p>}
-            </div>
-          )}
-          {report.status === 'complete' && report.issues.length === 0 && <p className="rounded-md bg-soft px-3 py-2">未发现问题</p>}
-          {report.issues.length > 0 && <HighlightedText text={content} issues={report.issues} />}
-          {report.issues.map((item) => (
-            <div key={`${item.ruleId}-${item.start}-${item.end}-${item.level}`} className="space-y-1.5 rounded-md border border-line px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Chip tone={item.level === 'block' ? 'danger' : 'warn'}>{levels[item.level]}</Chip>
-                <span className="text-mute">{bases[item.basis]}</span>
-                <span className="font-bold [overflow-wrap:anywhere]">「{item.quote}」</span>
-              </div>
-              <p>{item.reason}</p>
-              <div className="flex flex-wrap items-center gap-1.5"><SourceChips sources={item.sources} /></div>
-              {item.replacement !== null && (
-                <div className="flex flex-wrap items-center gap-2 rounded-md bg-soft px-2 py-1.5">
-                  <p className="flex-1">{item.replacement || '删除这段文字'}</p>
-                  <Button onClick={() => adopt(item)}>采用改法</Button>
-                </div>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-    </div>
+      </Field>
+    </Modal>
   )
 }

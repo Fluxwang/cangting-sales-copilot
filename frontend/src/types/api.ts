@@ -126,8 +126,8 @@ export interface Draft {
   content: string
   /** 仅对内草稿带标签；外发内容的标签由当前去向决定 */
   badge: Tag | null
-  /** 写草稿时需要对照的资料，仅对内草稿有 */
-  context: { text: string; sources: SourceRef[] }[]
+  /** 写草稿时需要对照的资料，仅对内草稿有。界面按 lead、出处、text 的顺序拼成一句 */
+  context: { lead: string; source: SourceRef; text: string }[]
 }
 
 export interface CheckIssue {
