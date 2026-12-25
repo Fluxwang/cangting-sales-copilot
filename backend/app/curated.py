@@ -90,13 +90,21 @@ def build_curated(materials: Materials):
         ]),
     ]
     drafts = {
-        'rnd': dict(title='发给研发的草稿', route=None, content='研发同事好，望桐桥 7 号墩样页周一 17:00 前要先经贺旭转交。想确认标准包能否从样页照片直接跳到原视频对应秒数。如果暂不支持，麻烦帮忙确认样页能用什么方式实现。'),
-        'pricing': dict(title='发给商务闫姐的草稿', route=None, content='闫姐，之前 6.8 万是两座桥的口头估算，没含差旅。现在只看望桐桥 7 号墩，麻烦帮我重算一版单桥含差旅的巡查报价。'),
-        'sample': dict(title='望桐桥样页说明', route='via_hexu', content='贺工，望桐桥 7 号墩的一页样例请您转给袁工，供周二例会查看。样例使用其他场景的影像演示索引方式，表头沿用小许的 7 列，可从目录对应到原视频时间点。平面图印反的问题，样页里会把方位转正。'),
-        's2-quote': dict(title='给贺旭的购机报价说明', route='to_hexu', content='贺工，您要的汐眼 S2 购机报价会以沅砺为抬头单独发给您。请把要加的配件发我，确认后我把标准包和选配分别列清楚。'),
+        'rnd': dict(title='对内沟通草稿 · 发给研发团队', route=None, badge=tag('周五建议', 'warn'), context=[
+            dict(text='便签里的疑问：能不能点照片直接跳到视频那几秒', sources=refs('memo-3')),
+            dict(text='袁工要求样页能按目录点回原视频的分秒', sources=refs('rec2-0038')),
+        ], content='研发同事好，望桐桥 7 号墩样页周一 17:00 前要先经贺旭转交。想确认标准包能否从样页照片直接跳到原视频对应秒数。如果暂不支持，麻烦帮忙确认样页能用什么方式实现。'),
+        'pricing': dict(title='对内沟通草稿 · 发给商务闫姐', route=None, badge=tag('周五建议', 'warn'), context=[
+            dict(text='6.8 万是两座桥的口头估算，未含差旅', sources=refs('card-estimate', 'rec1-0312')),
+            dict(text='南渡桥未列入，本次先看望桐桥', sources=refs('rec1-0046')),
+        ], content='闫姐，之前 6.8 万是两座桥的口头估算，没含差旅。现在只看望桐桥 7 号墩，麻烦帮我重算一版单桥含差旅的巡查报价。'),
+        'sample': dict(title='发送前把关 · 望桐桥样页说明', route='via_hexu', content='贺工，望桐桥 7 号墩的一页样例请您转给袁工，供周二例会查看。样例使用其他场景的影像演示索引方式，表头沿用小许的 7 列，可从目录对应到原视频时间点。平面图印反的问题，样页里会把方位转正。'),
+        's2-quote': dict(title='发送前把关 · 购机报价说明', route='to_hexu', content='贺工，您要的汐眼 S2 购机报价会以沅砺为抬头单独发给您。请把要加的配件发我，确认后我把标准包和选配分别列清楚。'),
     }
     for draft_id, draft in drafts.items():
         draft['id'] = draft_id
+        draft.setdefault('badge', None)
+        draft.setdefault('context', [])
     for item in (item for group in groups for item in group['items']):
         if item['draftId'] is not None and item['draftId'] not in drafts:
             raise ValueError(f"待办引用不存在的草稿：{item['draftId']}")

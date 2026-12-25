@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useCheck, useDraft, useGenerate, useSource } from '../api/hooks'
 import type { CheckIssue, CheckResult, Draft, OutboundRoute, SourceRef } from '../types/api'
 import { Icon } from './icons'
-import { Button, Chip, cx, Query } from './ui'
+import { Button, Chip, cx, Query, TagChip } from './ui'
 
 type Editor = { id: string } | { route: OutboundRoute; content: string }
 
@@ -212,7 +212,7 @@ function DraftModal({ editor, hidden, onClose }: { editor: Editor; hidden: boole
         {'id' in editor ? (
           <SavedDraft id={editor.id} onClose={onClose} />
         ) : (
-          <DraftForm draft={{ id: '', title: '写外发内容', ...editor }} onClose={onClose} />
+          <DraftForm draft={{ id: '', title: '写外发内容', badge: null, context: [], ...editor }} onClose={onClose} />
         )}
       </div>
     </div>
@@ -253,6 +253,7 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const [content, setContent] = useState(draft.content)
   const [route, setRoute] = useState(draft.route)
   const [purpose, setPurpose] = useState('')
+  const [generated, setGenerated] = useState(false)
   const latestPurpose = useRef(purpose)
   const [result, setResult] = useState<{ version: number; report: CheckResult } | null>(null)
   const version = useRef(0)
@@ -290,20 +291,37 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           return
         }
         changeText(response.text)
+        setGenerated(true)
         setResult({ report: response.check, version: version.current })
       },
     })
   }
+
+  const contentLabel = generated ? 'AI 已生成草稿（可直接编辑微调）'
+    : draft.id ? '预先整理的草稿（可直接编辑微调）' : '外发内容'
 
   return (
     <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[15px]/[23px] font-bold">{draft.title}</h2>
-          {draft.id && <Chip tone="neutral">预置草稿</Chip>}
+          {route ? (
+            <Chip tone="private">{ROUTES.find(([value]) => value === route)![1]}</Chip>
+          ) : draft.badge && <TagChip tag={draft.badge} />}
         </div>
         <button type="button" aria-label="关闭" className="text-[13px] text-mute" onClick={onClose}>✕</button>
       </div>
+      {draft.context.length > 0 && (
+        <section className="space-y-1.5 rounded-lg bg-soft px-3 py-2.5">
+          <h3 className="text-[11px] font-bold">相关上下文 · 预先整理</h3>
+          {draft.context.map((item) => (
+            <div key={item.text} className="flex flex-wrap items-center gap-1.5">
+              <p><span className="text-success">✓</span> {item.text}</p>
+              <SourceChips sources={item.sources} />
+            </div>
+          ))}
+        </section>
+      )}
       {route && (
         <>
           <label className="block space-y-1">
@@ -331,7 +349,7 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
         </>
       )}
       <label className="block space-y-1">
-        <span className="font-bold text-sub">{route ? '外发内容' : '对内草稿'}</span>
+        <span className="font-bold text-sub">{contentLabel}</span>
         <textarea
           autoFocus
           rows={5}
@@ -341,6 +359,8 @@ function DraftForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
         />
       </label>
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="mr-auto text-[11px] text-mute">{route ? '确认无误后复制发送' : '复制后直接粘贴发送即可'}</span>
+        <Button size="md" onClick={onClose}>取消</Button>
         {route && (
           <Button size="md" onClick={runCheck} disabled={busy || !content.trim()}>
             {check.isPending ? '检查中…' : '检查'}
