@@ -3,6 +3,14 @@ services:
     build: .
     ports:
       - "${LISTEN_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-6.2-sol}
+      OPENROUTER_TIMEOUT: ${OPENROUTER_TIMEOUT:-25}
+      MAX_CONTENT_LENGTH: ${MAX_CONTENT_LENGTH:-2000}
+      VISITOR_CALLS_PER_MINUTE: ${VISITOR_CALLS_PER_MINUTE:-10}
+      SITE_CALLS_PER_DAY: ${SITE_CALLS_PER_DAY:-300}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
     volumes:
       - lanxi-data:/data
     restart: unless-stopped
