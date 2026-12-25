@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { NavLink, Outlet, useParams } from 'react-router'
+import { NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { useMe, useProjects, useResetDemo } from '../api/hooks'
+import { useSlidingIndicator } from '../lib/motion'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { MobileShell } from '../pages/mobile/MobileShell'
 import { AssistantSidebar } from './AssistantSidebar'
 import { AssistantToggle } from './AssistantToggle'
 import { OverlayProvider, useOverlay } from './overlay'
-import { Button, cx } from './ui'
+import { Button, Collapsible, cx } from './ui'
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 const DOCKED_QUERY = '(min-width: 1360px)'
@@ -72,12 +73,13 @@ export function AppLayout() {
 /** 占自己的一行，不浮在页面上，避免盖住助手的发送按钮 */
 function ResumeBar() {
   const { resumeEditor } = useOverlay()
-  if (!resumeEditor) return null
   return (
-    <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-card px-6 py-2">
-      <span className="text-sub">外发内容还没关闭</span>
-      <Button size="md" variant="primary" onClick={resumeEditor}>返回外发内容</Button>
-    </div>
+    <Collapsible open={Boolean(resumeEditor)} className="shrink-0">
+      <div className="flex items-center justify-end gap-3 border-t border-line bg-card px-6 py-2">
+        <span className="text-sub">外发内容还没关闭</span>
+        <Button size="md" variant="primary" onClick={resumeEditor ?? undefined}>返回外发内容</Button>
+      </div>
+    </Collapsible>
   )
 }
 
@@ -96,7 +98,11 @@ function Header({ projectId, assistantOpen, expandBtnRef, onExpandAssistant }: {
   const me = useMe()
   const reset = useResetDemo()
   const { toast } = useOverlay()
+  const { pathname } = useLocation()
   const project = projects.data?.find((p) => p.id === projectId)
+  const { containerRef: navRef, indicator } = useSlidingIndicator<HTMLElement>(
+    `${pathname}|${project?.peopleCount ?? ''}|${project?.materialCount ?? ''}`,
+  )
 
   const tabs = [
     ['follow-up', '项目跟进'],
@@ -113,18 +119,34 @@ function Header({ projectId, assistantOpen, expandBtnRef, onExpandAssistant }: {
         </div>
         <span className="h-[18px] w-px shrink-0 bg-chrome-raised" />
         {project && <span className="shrink-0 rounded-md bg-chrome-raised px-2.5 py-1.5 text-[13px]/5 font-bold whitespace-nowrap text-chrome-text">{project.name}</span>}
-        <nav className="flex h-full shrink-0 gap-4 @[1060px]/header:gap-6">
+        <nav ref={navRef} className="relative flex h-full shrink-0 gap-4 @[1060px]/header:gap-6">
           {tabs.map(([path, label]) => (
             <NavLink
               key={path}
               to={`/projects/${projectId}/${path}`}
               className={({ isActive }) =>
-                cx('flex items-center border-b-2 pt-0.5 text-sm whitespace-nowrap', isActive ? 'border-chrome-accent font-bold text-chrome-text' : 'border-transparent font-medium text-chrome-sub hover:text-chrome-text')
+                cx(
+                  'flex items-center border-b-2 border-transparent pt-0.5 text-sm whitespace-nowrap transition-colors duration-150',
+                  isActive ? 'font-bold text-chrome-text' : 'font-medium text-chrome-sub hover:text-chrome-text',
+                )
               }
             >
               {label}
             </NavLink>
           ))}
+          {indicator && (
+            <span
+              aria-hidden="true"
+              className={cx(
+                'pointer-events-none absolute bottom-0 left-0 h-0.5 bg-chrome-accent',
+                indicator.animate && 'transition-[transform,width] duration-[220ms] ease-smooth',
+              )}
+              style={{
+                width: indicator.width,
+                transform: `translate3d(${indicator.left}px, 0, 0)`,
+              }}
+            />
+          )}
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-2.5 @[1060px]/header:gap-3">
@@ -144,7 +166,7 @@ function Header({ projectId, assistantOpen, expandBtnRef, onExpandAssistant }: {
               reset.mutate(undefined, { onSuccess: () => toast('已重置演示'), onError: (e) => toast(e.message) })
             }
           }}
-          className="shrink-0 rounded-md bg-chrome-raised px-2.5 py-1 whitespace-nowrap text-chrome-text hover:bg-brand"
+          className="shrink-0 rounded-md bg-chrome-raised px-2.5 py-1 whitespace-nowrap text-chrome-text transition-[background-color,transform] duration-150 ease-smooth hover:bg-brand active:scale-[0.97]"
         >
           重置演示
         </button>

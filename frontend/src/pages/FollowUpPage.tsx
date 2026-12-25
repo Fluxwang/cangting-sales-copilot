@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useMarkLead, useFollowUp, useToggleTodo, useTodos } from '../api/hooks'
 import { Icon } from '../components/icons'
 import { SourceChips, useOverlay } from '../components/overlay'
-import { Button, Card, Chip, cx, PageContainer, Query, TagChip } from '../components/ui'
+import { Button, Card, Chip, Collapsible, cx, PageContainer, Query, TagChip } from '../components/ui'
 import { toneIcon, toneSoft, toneText } from '../lib/tone'
 import type { FollowUp, Todo, TodoGroup, Track } from '../types/api'
 
@@ -63,7 +64,11 @@ function Overview({ data, projectId }: { data: FollowUp; projectId: string }) {
         <span className="text-[11px] text-mute">{data.trackHint}</span>
       </div>
       <div className={cx('grid grid-cols-1 items-start gap-4', !single && '@[600px]/overview:grid-cols-2')}>
-        {data.tracks.map((track) => <TrackCard key={track.id} track={track} wide={single} />)}
+        {data.tracks.map((track, index) => (
+          <div key={track.id} className="animate-card-in" style={{ animationDelay: `${index * 45}ms` }}>
+            <TrackCard track={track} wide={single} />
+          </div>
+        ))}
       </div>
 
       {data.leads.map((lead) => (
@@ -131,12 +136,7 @@ function TodoList({ groups, projectId }: { groups: TodoGroup[]; projectId: strin
         </div>
       </div>
       {groups.map((group) => group.id === 'auto' ? (
-        <details key={group.id} className="rounded-md bg-soft p-2.5">
-          <summary className="cursor-pointer font-bold text-mute">{group.label} · {group.items.filter((item) => item.done).length} 项</summary>
-          <div className="mt-2 space-y-2">
-            {group.items.map((todo) => <TodoItem key={todo.id} todo={todo} urgent={false} projectId={projectId} />)}
-          </div>
-        </details>
+        <AutoTodoGroup key={group.id} group={group} projectId={projectId} />
       ) : (
         <section key={group.id} className="space-y-2">
           {group.label && (
@@ -154,6 +154,28 @@ function TodoList({ groups, projectId }: { groups: TodoGroup[]; projectId: strin
   )
 }
 
+function AutoTodoGroup({ group, projectId }: { group: TodoGroup; projectId: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="rounded-md bg-soft p-2.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 text-left font-bold text-mute transition-colors duration-150 hover:text-sub"
+      >
+        <span>{group.label} · {group.items.filter((item) => item.done).length} 项</span>
+        <Icon name="chevronDown" className={cx('size-3.5 transition-transform duration-200 ease-smooth motion-reduce:transition-none', open && 'rotate-180')} />
+      </button>
+      <Collapsible open={open}>
+        <div className="space-y-2 pt-2">
+          {group.items.map((todo) => <TodoItem key={todo.id} todo={todo} urgent={false} projectId={projectId} />)}
+        </div>
+      </Collapsible>
+    </div>
+  )
+}
+
 export function TodoItem({ todo, urgent, projectId }: { todo: Todo; urgent: boolean; projectId: string }) {
   const toggle = useToggleTodo(projectId)
   const { openDraft, toast } = useOverlay()
@@ -161,7 +183,7 @@ export function TodoItem({ todo, urgent, projectId }: { todo: Todo; urgent: bool
   const done = toggle.isPending ? toggle.variables.done : todo.done
 
   return (
-    <div className={cx('space-y-1.5 rounded-lg p-2.5', urgent && !done ? 'bg-warn-soft' : 'bg-soft')}>
+    <div className={cx('space-y-1.5 rounded-lg p-2.5 transition-colors duration-200 ease-smooth', urgent && !done ? 'bg-warn-soft' : 'bg-soft')}>
       <div className="flex items-start justify-between gap-2">
         <label className="flex cursor-pointer items-start gap-2">
           <input
@@ -169,9 +191,9 @@ export function TodoItem({ todo, urgent, projectId }: { todo: Todo; urgent: bool
             checked={done}
             disabled={toggle.isPending}
             onChange={(e) => toggle.mutate({ id: todo.id, done: e.target.checked }, { onError: (err) => toast(err.message) })}
-            className="mt-0.5 size-[15px] shrink-0 accent-success"
+            className="mt-0.5 size-[15px] shrink-0 accent-success transition-transform duration-150 active:scale-90"
           />
-          <span className={cx('text-xs/[18px]', done ? 'text-mute line-through' : 'font-bold')}>{todo.title}</span>
+          <span className={cx('text-xs/[18px] transition-colors duration-200', done ? 'text-mute line-through' : 'font-bold')}>{todo.title}</span>
         </label>
         {todo.draftId && !done && <Button className="shrink-0" onClick={() => openDraft(todo.draftId!)}>打开草稿</Button>}
       </div>

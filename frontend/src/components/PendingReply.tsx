@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMemoNote, useRecording, useWechat } from '../api/hooks'
 import { Icon } from './icons'
-import { cx } from './ui'
+import { cx, Spinner } from './ui'
 
 const SLOW_AFTER_SECONDS = 15
 
@@ -34,20 +34,20 @@ export function PendingReply({ projectId, question, assistantClass = 'bg-soft' }
 
   return (
     <>
-      <div className="ml-auto max-w-[290px] rounded-[10px] bg-brand-soft p-3">
+      <div className="animate-message-in ml-auto max-w-[290px] origin-bottom-right rounded-[10px] bg-brand-soft p-3">
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{question}</p>
       </div>
-      <div role="status" className={cx('rounded-[10px] p-3', assistantClass)}>
+      <div role="status" className={cx('animate-message-in origin-bottom-left rounded-[10px] p-3', assistantClass)}>
         <ol className="space-y-1.5">
           <Step state="done">带上本次资料：{materials}</Step>
           <Step state="running">
-            模型思考中
+            <span className="animate-thinking-pulse">模型思考中</span>
             {/* 秒数不进读屏，避免每秒播报一次 */}
             <span aria-hidden="true" className="tabular-nums"> · {seconds} 秒</span>
           </Step>
           <Step state="waiting">给出回答，附上可点开的原话</Step>
         </ol>
-        {seconds >= SLOW_AFTER_SECONDS && <p className="mt-2 text-[11px]/4 text-mute">比平时久一些，仍在等模型回复。</p>}
+        {seconds >= SLOW_AFTER_SECONDS && <p className="animate-fade-in mt-2 text-[11px]/4 text-mute">比平时久一些，仍在等模型回复。</p>}
       </div>
     </>
   )
@@ -58,7 +58,7 @@ function Step({ state, children }: { state: 'done' | 'running' | 'waiting'; chil
     <li className={cx('flex items-start gap-2', state === 'waiting' && 'text-mute', state === 'running' && 'font-bold')}>
       <span aria-hidden="true" className="flex h-[19px] w-3 shrink-0 items-center justify-center">
         {state === 'done' && <Icon name="check" className="size-3 text-success" />}
-        {state === 'running' && <span className="size-3 animate-spin rounded-full border-2 border-brand border-t-transparent motion-reduce:animate-none" />}
+        {state === 'running' && <Spinner className="size-3 text-brand" />}
         {state === 'waiting' && <span className="size-1.5 rounded-full bg-line-strong" />}
       </span>
       <span className="min-w-0 flex-1">{children}</span>

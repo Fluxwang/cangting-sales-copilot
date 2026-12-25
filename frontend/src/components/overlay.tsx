@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useCheck, useDraft, useGenerate, useSource } from '../api/hooks'
+import { usePresence, useRetainedValue } from '../lib/motion'
 import type { CheckIssue, CheckResult, Draft, OutboundRoute, SourceRef } from '../types/api'
 import { Icon } from './icons'
 import { Field, Modal, Notice } from './Modal'
-import { Button, Chip, cx, Query, TagChip } from './ui'
+import { Button, Chip, cx, Query, Spinner, TagChip } from './ui'
 
 type Editor = { id: string } | { route: OutboundRoute; content: string }
 
@@ -39,13 +40,24 @@ export function OverlayProvider({ children, onLocate }: { children: ReactNode; o
   const [suspended, setSuspended] = useState(false)
   // 作为弹窗的 key：每次新开外发内容都换一个，避免沿用上一份的文字和去向
   const [session, setSession] = useState(0)
-  const [message, setMessage] = useState('')
+  const [toastState, setToastState] = useState<{ id: number; text: string } | null>(null)
+  const toastId = useRef(0)
   const timer = useRef(0)
 
+  const editorPresence = usePresence(Boolean(editor), 160)
+  const activeEditor = useRetainedValue(editor)
+  const sourcePresence = usePresence(Boolean(source), 140)
+  const activeSource = useRetainedValue(source)
+  const toastPresence = usePresence(Boolean(toastState), 160)
+  const activeToast = useRetainedValue(toastState)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
   const toast = useCallback((text: string) => {
-    setMessage(text)
+    toastId.current += 1
+    setToastState({ id: toastId.current, text })
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setMessage(''), 2400)
+    timer.current = window.setTimeout(() => setToastState(null), 2400)
   }, [])
 
   const copy = useCallback(async (text: string, done = '已复制到剪贴板') => {
@@ -94,20 +106,36 @@ export function OverlayProvider({ children, onLocate }: { children: ReactNode; o
   return (
     <OverlayContext value={value}>
       {children}
-      {editor && (
-        <DraftModal key={session} editor={editor} hidden={suspended} onClose={() => setEditor(null)} />
+      {editorPresence.mounted && activeEditor && (
+        <DraftModal
+          key={session}
+          editor={activeEditor}
+          open={Boolean(editor)}
+          hidden={suspended}
+          onClose={() => setEditor(null)}
+        />
       )}
-      {source && (
+      {sourcePresence.mounted && activeSource && (
         <SourcePopover
-          key={source.id}
-          {...source}
+          key={activeSource.id}
+          {...activeSource}
+          open={Boolean(source)}
           onClose={() => setSource(null)}
           onLocate={() => { if (editor) setSuspended(true); onLocate?.() }}
         />
       )}
-      {message && (
-        <div role="status" className="fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-md bg-ink px-4 py-2 text-on-solid shadow-lg">
-          {message}
+      {toastPresence.mounted && activeToast && (
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-50 flex justify-center px-4">
+          <div
+            key={activeToast.id}
+            role="status"
+            className={cx(
+              'rounded-md bg-ink px-4 py-2 text-on-solid shadow-lg',
+              toastPresence.state === 'open' ? 'animate-toast-in' : 'animate-toast-out',
+            )}
+          >
+            {activeToast.text}
+          </div>
         </div>
       )}
     </OverlayContext>
@@ -122,8 +150,8 @@ export function SourceChips({ sources }: { sources: SourceRef[] }) {
       type="button"
       onClick={(e) => openSource(s.id, e.currentTarget.getBoundingClientRect())}
       className={cx(
-        'shrink-0 rounded border px-1.5 py-px text-[10px]/[15px] font-medium whitespace-nowrap text-brand hover:border-brand',
-        s.emphasis ? 'border-brand-line bg-brand-soft' : 'border-line-strong bg-card',
+        'shrink-0 rounded border px-1.5 py-px text-[10px]/[15px] font-medium whitespace-nowrap text-brand transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-smooth hover:-translate-y-px hover:border-brand hover:shadow-[0_1px_3px_#0366751a] active:translate-y-0 active:scale-[0.97]',
+        s.emphasis ? 'border-brand-line bg-brand-soft' : 'border-line-strong bg-card hover:bg-brand-soft/60',
       )}
     >
       {s.label}
@@ -138,7 +166,7 @@ function SourceLink({ source }: { source: SourceRef }) {
     <button
       type="button"
       onClick={(e) => openSource(source.id, e.currentTarget.getBoundingClientRect())}
-      className="text-brand underline decoration-brand-line underline-offset-2 hover:decoration-brand"
+      className="text-brand underline decoration-brand-line underline-offset-2 transition-colors duration-150 hover:decoration-brand"
     >
       {source.label}
     </button>
@@ -150,44 +178,63 @@ const toSeconds = (time: string) => time.split(':').reduce((total, part) => tota
 const POPOVER_WIDTH = 396
 const POPOVER_HEIGHT = 220
 
-function SourcePopover({ id, anchor, onClose, onLocate }: {
-  id: string; anchor: DOMRect; onClose: () => void; onLocate: () => void
+function SourcePopover({ id, anchor, open, onClose, onLocate }: {
+  id: string; anchor: DOMRect; open: boolean; onClose: () => void; onLocate: () => void
 }) {
   const query = useSource(id)
   const navigate = useNavigate()
   const { projectId } = useParams()
   const width = Math.min(POPOVER_WIDTH, window.innerWidth - 32)
   const below = anchor.bottom + 8 + POPOVER_HEIGHT < window.innerHeight
+  const left = Math.max(16, Math.min(anchor.left, window.innerWidth - width - 16))
+  const originX = Math.max(12, Math.min(width - 12, anchor.left + anchor.width / 2 - left))
 
   useEffect(() => {
+    if (!open) return
     const onResize = () => onClose()
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
-  }, [onClose])
+  }, [open, onClose])
 
   return (
     <>
-      <div className="fixed inset-0 z-50" onClick={onClose} />
+      <div className={cx('fixed inset-0 z-50', !open && 'pointer-events-none')} onClick={onClose} />
       <div
         role="dialog"
         aria-label="原文溯源预览"
-        className="fixed z-[51] max-h-[65vh] overflow-y-auto rounded-[10px] border border-line-strong bg-card px-3.5 py-3 shadow-[0_8px_24px_#15262a24]"
+        aria-hidden={!open || undefined}
+        className={cx(
+          'fixed z-[51] max-h-[65vh] overflow-y-auto rounded-[10px] border border-line-strong bg-card px-3.5 py-3 shadow-[0_8px_24px_#15262a24]',
+          !open && 'pointer-events-none',
+          below
+            ? (open ? 'animate-popover-in-down' : 'animate-popover-out-down')
+            : (open ? 'animate-popover-in-up' : 'animate-popover-out-up'),
+        )}
         style={{
           width,
-          left: Math.max(16, Math.min(anchor.left, window.innerWidth - width - 16)),
+          left,
+          transformOrigin: `${originX}px ${below ? '0px' : '100%'}`,
           ...(below ? { top: anchor.bottom + 8 } : { bottom: window.innerHeight - anchor.top + 8 }),
         }}
       >
-        <Query query={query}>
-          {(s) => (
-            <div className="space-y-2">
+        {query.data ? (() => {
+          const s = query.data
+          return (
+            <div className="animate-fade-in space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex min-w-0 items-center gap-1.5">
                   {s.location && <Icon name={({ wechat: 'chat', recording: 'mic', memo: 'note', card: 'folder' } as const)[s.location.category]} />}
                   <b className="shrink-0">{s.title}</b>
                   <span className="truncate text-[11px] text-mute">{s.fileLabel}</span>
                 </p>
-                <button type="button" aria-label="关闭" className="text-mute" onClick={onClose}>✕</button>
+                <button
+                  type="button"
+                  aria-label="关闭"
+                  className="rounded p-0.5 text-mute transition-colors duration-150 hover:bg-soft hover:text-ink active:scale-95"
+                  onClick={onClose}
+                >
+                  ✕
+                </button>
               </div>
               <div className="rounded-md bg-brand-soft px-2.5 py-2">
                 <p className="mb-1 text-[11px] font-bold">
@@ -218,30 +265,44 @@ function SourcePopover({ id, anchor, onClose, onLocate }: {
                 )}
               </div>
             </div>
-          )}
-        </Query>
+          )
+        })() : query.error ? (
+          <p role="alert" className="animate-fade-in py-2 text-center text-danger">{query.error.message}</p>
+        ) : (
+          <div role="status" aria-label="加载原文中" className="animate-pulse space-y-2 py-0.5 motion-reduce:animate-none">
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-3.5 w-36 rounded bg-fill" />
+              <div className="size-4 rounded bg-fill" />
+            </div>
+            <div className="space-y-1.5 rounded-md bg-soft px-2.5 py-2">
+              <div className="h-3 w-24 rounded bg-fill" />
+              <div className="h-3 w-full rounded bg-fill" />
+              <div className="h-3 w-4/5 rounded bg-fill" />
+            </div>
+          </div>
+        )}
       </div>
     </>
   )
 }
 
-function DraftModal({ editor, ...shell }: { editor: Editor; hidden: boolean; onClose: () => void }) {
+function DraftModal({ editor, ...shell }: { editor: Editor; open: boolean; hidden: boolean; onClose: () => void }) {
   return 'id' in editor
     ? <SavedDraft id={editor.id} {...shell} />
     : <DraftForm draft={{ id: '', title: '写外发内容', badge: null, context: [], ...editor }} {...shell} />
 }
 
-function SavedDraft({ id, hidden, onClose }: { id: string; hidden: boolean; onClose: () => void }) {
+function SavedDraft({ id, open, hidden, onClose }: { id: string; open: boolean; hidden: boolean; onClose: () => void }) {
   const query = useDraft(id)
-  if (query.data) return <DraftForm draft={query.data} hidden={hidden} onClose={onClose} />
+  if (query.data) return <DraftForm draft={query.data} open={open} hidden={hidden} onClose={onClose} />
   return (
-    <Modal label="外发内容" title="草稿" hidden={hidden} onClose={onClose}>
+    <Modal label="外发内容" title="草稿" open={open} hidden={hidden} onClose={onClose}>
       <Query query={query}>{() => null}</Query>
     </Modal>
   )
 }
 
-const control = 'block w-full rounded-lg border border-line-strong bg-card px-3 text-xs/5 outline-brand'
+const control = 'block w-full rounded-lg border border-line-strong bg-card px-3 text-xs/5 transition-[border-color,box-shadow,background-color] duration-150 focus:border-brand focus:ring-2 focus:ring-brand-soft focus:outline-none'
 
 const levels = { block: '拦截', reminder: '提醒', confirm: '待人工确认' }
 const bases = { red_line: '红线', commitment: '林可的承诺', inference: '推断', keyword: '关键词' }
@@ -271,10 +332,14 @@ function CheckReport({ report, text, onAdopt }: { report: CheckResult; text: str
     : ['success', '发送前把关'] as const
 
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className="animate-surface-in">
       <Notice tone={tone} title={title}>
         {status === 'keywords' && reason && <p>{reason}</p>}
-        {status === 'complete' && issues.length === 0 && <p><span className="text-success">✓</span> 未发现问题</p>}
+        {status === 'complete' && issues.length === 0 && (
+          <p>
+            <span className="animate-check-pop inline-block text-success">✓</span> 未发现问题
+          </p>
+        )}
         {routingReminder && (
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone="warn" raised>推断</Chip>
@@ -283,8 +348,12 @@ function CheckReport({ report, text, onAdopt }: { report: CheckResult; text: str
           </div>
         )}
         {issues.length > 0 && <HighlightedText text={text} issues={issues} />}
-        {issues.map((item) => (
-          <div key={`${item.ruleId}-${item.start}-${item.end}-${item.level}`} className="space-y-1.5 rounded-md bg-card px-2.5 py-2">
+        {issues.map((item, index) => (
+          <div
+            key={`${item.ruleId}-${item.start}-${item.end}-${item.level}`}
+            style={{ animationDelay: `${Math.min(index, 4) * 45}ms` }}
+            className="animate-card-in space-y-1.5 rounded-md bg-card px-2.5 py-2"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <Chip tone={item.level === 'block' ? 'danger' : 'warn'}>{levels[item.level]}</Chip>
               <span className="text-mute">{bases[item.basis]}</span>
@@ -305,7 +374,7 @@ function CheckReport({ report, text, onAdopt }: { report: CheckResult; text: str
   )
 }
 
-function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; onClose: () => void }) {
+function DraftForm({ draft, open, hidden, onClose }: { draft: Draft; open: boolean; hidden: boolean; onClose: () => void }) {
   const { projectId = '' } = useParams()
   const { copy, toast } = useOverlay()
   const check = useCheck(projectId)
@@ -314,6 +383,8 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
   const [route, setRoute] = useState(draft.route)
   const [purpose, setPurpose] = useState('')
   const [generated, setGenerated] = useState(false)
+  const [flashing, setFlashing] = useState(false)
+  const flashTimer = useRef(0)
   const latestPurpose = useRef(purpose)
   const [result, setResult] = useState<{ version: number; report: CheckResult } | null>(null)
   const version = useRef(0)
@@ -321,6 +392,17 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
   const valid = result?.version === version.current
   const report = valid ? result.report : null
   const blocked = report?.issues.some((item) => item.level === 'block')
+
+  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+
+  const triggerFlash = () => {
+    setFlashing(false)
+    window.clearTimeout(flashTimer.current)
+    requestAnimationFrame(() => {
+      setFlashing(true)
+      flashTimer.current = window.setTimeout(() => setFlashing(false), 680)
+    })
+  }
 
   const changeText = (text: string) => {
     version.current += 1
@@ -331,6 +413,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
     if (!valid || item.replacement === null) return
     const chars = Array.from(content)
     changeText(chars.slice(0, item.start).join('') + item.replacement + chars.slice(item.end).join(''))
+    triggerFlash()
   }
 
   const runCheck = () => {
@@ -353,6 +436,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
         changeText(response.text)
         setGenerated(true)
         setResult({ report: response.check, version: version.current })
+        triggerFlash()
       },
     })
   }
@@ -364,6 +448,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
     <Modal
       label="外发内容"
       title={draft.title}
+      open={open}
       hidden={hidden}
       onClose={onClose}
       badge={route
@@ -375,7 +460,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
           <Button size="md" onClick={onClose}>取消</Button>
           {route && (
             <Button size="md" onClick={runCheck} disabled={busy || !content.trim()}>
-              {check.isPending ? '检查中…' : '检查'}
+              {check.isPending ? <><Spinner className="size-3" />检查中…</> : '检查'}
             </Button>
           )}
           <Button size="md" variant="primary" disabled={!content.trim()} onClick={() => void copy(content)}>
@@ -402,11 +487,11 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
             }} />
           </Field>
           <Button size="md" type="submit" className="h-8" disabled={busy || !purpose.trim()}>
-            {generate.isPending ? '起草中…' : 'AI 起草'}
+            {generate.isPending ? <><Spinner className="size-3" />起草中…</> : 'AI 起草'}
           </Button>
         </form>
       )}
-      {generate.error && <p role="alert" className="text-danger">{generate.error.message}</p>}
+      {generate.error && <p role="alert" className="animate-fade-in text-danger">{generate.error.message}</p>}
       {draft.context.length > 0 && (
         <Notice title="已附带上下文（预先整理）">
           {draft.context.map((item) => (
@@ -418,12 +503,16 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
           ))}
         </Notice>
       )}
-      {check.error && <p role="alert" className="text-danger">{check.error.message}</p>}
-      {result && !valid && <p role="status" className="shrink-0 rounded-lg bg-warn-soft px-3 py-2">内容或去向已更改，旧结果已失效。请重新检查。</p>}
+      {check.error && <p role="alert" className="animate-fade-in text-danger">{check.error.message}</p>}
+      {result && !valid && <p role="status" className="animate-surface-in shrink-0 rounded-lg bg-warn-soft px-3 py-2">内容或去向已更改，旧结果已失效。请重新检查。</p>}
       {report && <CheckReport report={report} text={content} onAdopt={adopt} />}
       {route && !result && (
         <Notice title="发送前把关">
-          <p className="text-mute">{check.isPending ? '正在对照红线…' : '尚未检查。点「检查」后在这里显示结果。'}</p>
+          <p className="flex items-center gap-1.5 text-mute">
+            {check.isPending
+              ? <><Spinner className="size-3 text-brand" /><span className="animate-thinking-pulse">正在对照红线…</span></>
+              : '尚未检查。点「检查」后在这里显示结果。'}
+          </p>
         </Notice>
       )}
       <Field label={contentLabel}>
@@ -431,7 +520,7 @@ function DraftForm({ draft, hidden, onClose }: { draft: Draft; hidden: boolean; 
           autoFocus={!draft.content}
           value={content}
           onChange={(e) => changeText(e.target.value)}
-          className={cx(control, 'field-sizing-content max-h-64 min-h-[102px] resize-none py-2.5')}
+          className={cx(control, 'field-sizing-content max-h-64 min-h-[102px] resize-none py-2.5', flashing && 'animate-field-flash')}
         />
       </Field>
     </Modal>

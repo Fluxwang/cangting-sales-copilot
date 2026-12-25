@@ -11,7 +11,7 @@ export function MemoView() {
   return (
     <Query query={query}>
       {(memo) => (
-        <Card className="space-y-2.5 px-4.5 py-3.5">
+        <Card className="animate-view-in space-y-2.5 px-4.5 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 className="text-sm font-bold">{memo.title}</h2>
             {memo.originalUrl && (
@@ -20,7 +20,10 @@ export function MemoView() {
           </div>
           {memo.items.map((item) => (
             <p key={item.id} ref={item.id === lineId ? scrollRef : undefined}
-              className={cx('rounded-lg px-3 py-2.5', item.id === lineId ? 'bg-brand-soft ring-2 ring-brand-line' : 'bg-soft')}>
+              className={cx(
+                'rounded-lg px-3 py-2.5 transition-[background-color,border-color] duration-200',
+                item.id === lineId ? 'animate-locate-pulse bg-brand-soft ring-2 ring-brand-line' : 'bg-soft',
+              )}>
               {item.text}
             </p>
           ))}

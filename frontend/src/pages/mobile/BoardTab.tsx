@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useDraft, useFollowUp, usePeople, useProjects, useResetDemo, useTodos } from '../../api/hooks'
 import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
-import { Button, Card, Chip, cx, Query } from '../../components/ui'
+import { Button, Card, Chip, Collapsible, cx, Query } from '../../components/ui'
 import { timeParts } from '../../lib/time'
 import type { FollowUp, Person, PersonRole, SourceRef, Todo, TodoGroup } from '../../types/api'
 import { TodoItem } from '../FollowUpPage'
@@ -53,18 +53,27 @@ function UrgentTodos({ groups, projectId, restOpen, onToggleRest }: {
         {hoursLeft > 0 && <Chip tone="warn">距下班约 {hoursLeft}h</Chip>}
       </div>
       {urgent.map((todo) => <UrgentTodo key={todo.id} todo={todo} />)}
-      <button
-        type="button"
-        aria-expanded={restOpen}
-        onClick={onToggleRest}
-        className="flex items-center justify-between gap-2 rounded-md bg-soft px-2.5 py-[7px] text-left text-[11px]/4"
-      >
-        <span className="text-mute">下周一 {OFF_WORK_HOUR}:00 前还有 {pending} 项 · 已自动勾销 {auto} 项</span>
-        <span className="shrink-0 font-medium text-brand">{restOpen ? '收起 ▴' : '展开 ▾'}</span>
-      </button>
-      {restOpen && rest.flatMap((g) => g.items).map((todo) => (
-        <TodoItem key={todo.id} todo={todo} urgent={false} projectId={projectId} />
-      ))}
+      <div>
+        <button
+          type="button"
+          aria-expanded={restOpen}
+          onClick={onToggleRest}
+          className="flex w-full items-center justify-between gap-2 rounded-md bg-soft px-2.5 py-[7px] text-left text-[11px]/4 transition-[background-color,transform] duration-150 ease-smooth hover:bg-fill/80 active:scale-[0.99]"
+        >
+          <span className="text-mute">下周一 {OFF_WORK_HOUR}:00 前还有 {pending} 项 · 已自动勾销 {auto} 项</span>
+          <span className="flex shrink-0 items-center gap-0.5 font-medium text-brand">
+            {restOpen ? '收起' : '展开'}
+            <Icon name="chevronDown" className={cx('size-3 transition-transform duration-200 ease-smooth motion-reduce:transition-none', restOpen && 'rotate-180')} />
+          </span>
+        </button>
+        <Collapsible open={restOpen}>
+          <div className="space-y-[9px] pt-[9px]">
+            {rest.flatMap((g) => g.items).map((todo) => (
+              <TodoItem key={todo.id} todo={todo} urgent={false} projectId={projectId} />
+            ))}
+          </div>
+        </Collapsible>
+      </div>
     </Card>
   )
 }
@@ -98,7 +107,7 @@ function DraftAction({ id }: { id: string }) {
       >
         {!draft || internal ? '复制话术' : '打开草稿'}
       </Button>
-      {internal && <button type="button" className="text-[10px]/[15px] text-brand" onClick={() => openDraft(id)}>查看全文</button>}
+      {internal && <button type="button" className="text-[10px]/[15px] text-brand transition-colors duration-150 active:opacity-70" onClick={() => openDraft(id)}>查看全文</button>}
     </div>
   )
 }
@@ -111,7 +120,7 @@ function SourceRow({ source, className, children }: { source?: SourceRef; classN
       type="button"
       disabled={!source}
       onClick={(e) => source && openSource(source.id, e.currentTarget.getBoundingClientRect())}
-      className={cx('flex w-full gap-2 text-left', className)}
+      className={cx('flex w-[calc(100%+0.5rem)] -mx-1 gap-2 rounded-md px-1 text-left transition-colors duration-150 enabled:hover:bg-black/[0.03] enabled:active:bg-black/[0.06]', className)}
     >
       {children}
       {source && <span className="shrink-0 text-[11px]/4 font-bold text-brand">↗<span className="sr-only">查看原话</span></span>}
@@ -155,36 +164,41 @@ function RedLines({ people }: { people: Person[] }) {
             type="button"
             aria-pressed={p.id === person.id}
             onClick={() => setSelected(p.id)}
-            className={cx('rounded-[5px] px-2 py-0.5 text-[11px]/4 font-medium', p.id === person.id ? 'bg-brand text-on-solid' : 'bg-fill text-mute')}
+            className={cx(
+              'rounded-[5px] px-2 py-0.5 text-[11px]/4 font-medium transition-[background-color,color,transform] duration-150 ease-smooth active:scale-[0.96]',
+              p.id === person.id ? 'bg-brand text-on-solid' : 'bg-fill text-mute',
+            )}
           >
             {p.name} · {ROLE_LABEL[p.role]}
           </button>
         ))}
       </div>
-      {person.redLines.length > 0 ? (
-        <div className="space-y-[3px] rounded-lg border border-danger/20 bg-danger-soft px-2.5 py-2 text-[11px]/[17px]">
-          <h3 className="flex items-center gap-1 font-bold text-danger">
-            <Icon name="ban" />{person.side === 'owner' ? `绝对红线（${person.name}）` : `给袁工的红线（${person.name}要求）`}
-          </h3>
-          <ul>
-            {person.redLines.map((line) => (
-              <li key={line.id}>
-                <SourceRow source={line.sources[0]} className="items-start py-px text-danger-deep">
-                  <span className="min-w-0 flex-1">• {line.text}</span>
-                </SourceRow>
-              </li>
-            ))}
-          </ul>
+      <div key={person.id} className="animate-fade-in space-y-2.5">
+        {person.redLines.length > 0 ? (
+          <div className="space-y-[3px] rounded-lg border border-danger/20 bg-danger-soft px-2.5 py-2 text-[11px]/[17px]">
+            <h3 className="flex items-center gap-1 font-bold text-danger">
+              <Icon name="ban" />{person.side === 'owner' ? `绝对红线（${person.name}）` : `给袁工的红线（${person.name}要求）`}
+            </h3>
+            <ul>
+              {person.redLines.map((line) => (
+                <li key={line.id}>
+                  <SourceRow source={line.sources[0]} className="items-start py-px text-danger-deep">
+                    <span className="min-w-0 flex-1">• {line.text}</span>
+                  </SourceRow>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="rounded-lg bg-soft px-2.5 py-2 text-[11px]/[17px] text-sub">{person.summary}</p>
+        )}
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-line bg-brand-soft px-2.5 py-2">
+          <div className="min-w-0 flex-1 space-y-0.5 text-[11px]/4">
+            <h3 className="flex items-center gap-1 font-bold text-brand"><Icon name="chat" />{person.opening.title}</h3>
+            <p>「{person.opening.text}」</p>
+          </div>
+          <Button className="h-[26px] rounded-md!" onClick={() => void copy(person.opening.text)}>复制</Button>
         </div>
-      ) : (
-        <p className="rounded-lg bg-soft px-2.5 py-2 text-[11px]/[17px] text-sub">{person.summary}</p>
-      )}
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-line bg-brand-soft px-2.5 py-2">
-        <div className="min-w-0 flex-1 space-y-0.5 text-[11px]/4">
-          <h3 className="flex items-center gap-1 font-bold text-brand"><Icon name="chat" />{person.opening.title}</h3>
-          <p>「{person.opening.text}」</p>
-        </div>
-        <Button className="h-[26px] rounded-md!" onClick={() => void copy(person.opening.text)}>复制</Button>
       </div>
     </Card>
   )
@@ -202,7 +216,7 @@ function ResetDemo() {
           reset.mutate(undefined, { onSuccess: () => toast('已重置演示'), onError: (e) => toast(e.message) })
         }
       }}
-      className="self-center px-3 py-1.5 text-[11px]/4 text-mute underline underline-offset-2"
+      className="self-center px-3 py-1.5 text-[11px]/4 text-mute underline underline-offset-2 transition-colors duration-150 hover:text-sub active:opacity-70"
     >
       重置演示
     </button>

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAssignSpeaker, useConfirmSpeakers, useProjects, useRecording, useSendMessage, useThread } from '../../api/hooks'
+import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
 import { PendingReply } from '../../components/PendingReply'
 import { Select } from '../../components/Select'
 import { ThreadMessages } from '../../components/ThreadMessages'
-import { Button, Card, Chip, cx, PersonChip, Query } from '../../components/ui'
+import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
+import { prefersReducedMotion } from '../../lib/motion'
 import { timeParts } from '../../lib/time'
 import type { PersonRole, Recording } from '../../types/api'
 
@@ -21,12 +23,29 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
   const { openDraft } = useOverlay()
   const [text, setText] = useState('')
   const list = useRef<HTMLDivElement>(null)
+  const didInitialScroll = useRef(false)
+  const prevActive = useRef(active)
   const count = thread.data?.messages.length
   const asOf = project && timeParts(project.materialsAsOf)
 
   // 有对话时停在最新一条；还没有对话时保持在顶部的说话人确认卡
   useEffect(() => {
-    if (active && (count || send.isPending)) list.current?.scrollTo({ top: list.current.scrollHeight })
+    if (!active || !list.current) {
+      prevActive.current = active
+      return
+    }
+    const openingNow = !prevActive.current
+    prevActive.current = active
+    const smooth = didInitialScroll.current && !openingNow && !prefersReducedMotion()
+    if (count || send.isPending) {
+      list.current.scrollTo({
+        top: list.current.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto',
+      })
+      if (count !== undefined) didInitialScroll.current = true
+    } else if (count === 0) {
+      didInitialScroll.current = true
+    }
   }, [active, count, send.isPending])
 
   const submit = (value: string, fromInput = false) => {
@@ -47,7 +66,7 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
   ]
 
   return (
-    <div className={cx('min-h-0 flex-1 flex-col', active ? 'flex' : 'hidden')}>
+    <div className={cx('min-h-0 flex-1 flex-col', active ? 'animate-tab-in flex' : 'hidden')}>
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-3.5 py-3">
           {asOf && (
@@ -71,7 +90,7 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
                 type="button"
                 disabled={disabled}
                 onClick={run}
-                className="rounded-[5px] border border-line bg-card px-2 py-0.5 text-[11px]/4 font-medium disabled:opacity-50"
+                className="rounded-[5px] border border-line bg-card px-2 py-0.5 text-[11px]/4 font-medium transition-[background-color,border-color,transform] duration-150 ease-smooth hover:border-line-control hover:bg-soft active:scale-[0.96] disabled:opacity-50"
               >
                 {label}
               </button>
@@ -92,7 +111,7 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
             aria-label="给 AI 助手发消息"
             placeholder="问问这次拜访的资料…"
             enterKeyHint="send"
-            className="h-8 min-w-0 flex-1 rounded-2xl border border-transparent bg-fill px-3 pb-0.5 text-xs outline-none placeholder:text-mute focus:border-brand"
+            className="h-8 min-w-0 flex-1 rounded-2xl border border-transparent bg-fill px-3 pb-0.5 text-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-mute focus:border-brand focus:ring-2 focus:ring-brand-soft"
           />
           <Button type="submit" variant="primary" size="md" className="h-8" disabled={send.isPending || !text.trim()}>发送</Button>
         </form>
@@ -154,65 +173,74 @@ function SpeakerCard({ data, projectId, onDone }: { data: Recording; projectId: 
     if (!wasConfirmed) onDone()
   }
 
-  if (data.speakersConfirmed && !editing) {
+  const collapsed = data.speakersConfirmed && !editing
+
+  if (collapsed) {
     return (
-      <Card className="flex items-center justify-between gap-2 rounded-xl px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Chip tone="success">已确认</Chip>
-          <span className="truncate text-xs/[18px] font-medium text-sub">说话人与决策权</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px]/4 font-medium text-brand hover:bg-brand-soft"
-        >
-          修改
-        </button>
-      </Card>
+      <div key="confirmed" className="animate-surface-in">
+        <Card className="flex items-center justify-between gap-2 rounded-xl px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded bg-success-soft px-2 py-0.5 text-[11px]/4 font-medium whitespace-nowrap text-success">
+              <Icon name="check" className="animate-check-pop size-[11px]" />
+              已确认
+            </span>
+            <span className="truncate text-xs/[18px] font-medium text-sub">说话人与决策权</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px]/4 font-medium text-brand transition-[background-color,transform] duration-150 hover:bg-brand-soft active:scale-[0.96]"
+          >
+            修改
+          </button>
+        </Card>
+      </div>
     )
   }
 
   return (
-    <Card className="flex flex-col gap-2 rounded-xl p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px]/[19px] font-bold">确认说话人与决策权</h2>
-        <span className="shrink-0 rounded-[5px] bg-brand-soft px-2 py-0.5 text-[11px]/4 font-medium text-brand">更新转写与出处</span>
-      </div>
-      {speakers.map((s) => {
-        const value = changes[s.id] ?? s.assignedId
-        const role = roleOf(value)
-        return (
-          <div key={s.id} className="flex items-center justify-between gap-2 rounded-[7px] bg-soft px-[9px] py-1.5">
-            <div className="flex min-w-0 items-center gap-[7px]">
-              <b className="w-7 shrink-0 text-[11px]/4 text-mute">{s.code}</b>
-              <Select
-                ariaLabel={`${s.code}说话人`}
-                value={value}
-                options={options}
-                disabled={saving}
-                onChange={(next) => setChanges((current) => ({ ...current, [s.id]: next }))}
-                className="min-w-0"
-              />
-            </div>
-            {role && <PersonChip role={role}>{ROLES[role].duty}</PersonChip>}
-          </div>
-        )
-      })}
-      {data.speakersConfirmed ? (
-        <div className="flex gap-2">
-          <Button size="md" className="h-9" disabled={saving} onClick={() => { setChanges({}); setEditing(false) }}>
-            取消
-          </Button>
-          <Button variant="primary" size="md" className="h-9 flex-1" disabled={saving} onClick={() => void confirm()}>
-            {saving ? '保存中…' : '保存修改'}
-          </Button>
+    <div key="editing" className="animate-surface-in">
+      <Card className="flex flex-col gap-2 rounded-xl p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[13px]/[19px] font-bold">确认说话人与决策权</h2>
+          <span className="shrink-0 rounded-[5px] bg-brand-soft px-2 py-0.5 text-[11px]/4 font-medium text-brand">更新转写与出处</span>
         </div>
-      ) : (
-        <Button variant="primary" size="md" className="h-9" disabled={saving} onClick={() => void confirm()}>
-          {saving ? '保存中…' : '确认说话人'}
-        </Button>
-      )}
-      <p className="text-[10px]/[15px] text-mute">修正会更新转写和出处。预先整理的红线和人物判断不会重新生成。</p>
-    </Card>
+        {speakers.map((s) => {
+          const value = changes[s.id] ?? s.assignedId
+          const role = roleOf(value)
+          return (
+            <div key={s.id} className="flex items-center justify-between gap-2 rounded-[7px] bg-soft px-[9px] py-1.5 transition-colors duration-150">
+              <div className="flex min-w-0 items-center gap-[7px]">
+                <b className="w-7 shrink-0 text-[11px]/4 text-mute">{s.code}</b>
+                <Select
+                  ariaLabel={`${s.code}说话人`}
+                  value={value}
+                  options={options}
+                  disabled={saving}
+                  onChange={(next) => setChanges((current) => ({ ...current, [s.id]: next }))}
+                  className="min-w-0"
+                />
+              </div>
+              {role && <PersonChip role={role}>{ROLES[role].duty}</PersonChip>}
+            </div>
+          )
+        })}
+        {data.speakersConfirmed ? (
+          <div className="flex gap-2">
+            <Button size="md" className="h-9" disabled={saving} onClick={() => { setChanges({}); setEditing(false) }}>
+              取消
+            </Button>
+            <Button variant="primary" size="md" className="h-9 flex-1" disabled={saving} onClick={() => void confirm()}>
+              {saving ? '保存中…' : '保存修改'}
+            </Button>
+          </div>
+        ) : (
+          <Button variant="primary" size="md" className="h-9" disabled={saving} onClick={() => void confirm()}>
+            {saving ? '保存中…' : '确认说话人'}
+          </Button>
+        )}
+        <p className="text-[10px]/[15px] text-mute">修正会更新转写和出处。预先整理的红线和人物判断不会重新生成。</p>
+      </Card>
+    </div>
   )
 }

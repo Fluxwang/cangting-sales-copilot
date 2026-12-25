@@ -12,7 +12,7 @@ export function WechatView() {
   return (
     <Query query={query}>
       {(log) => (
-        <Card className="space-y-2.5 px-4.5 py-3.5">
+        <Card className="animate-view-in space-y-2.5 px-4.5 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h2 className="text-sm font-bold">{log.title}</h2>
@@ -30,9 +30,9 @@ export function WechatView() {
               key={m.id}
               ref={m.id === lineId ? scrollRef : undefined}
               className={cx(
-                'space-y-2 rounded-lg px-3 py-[9px]',
+                'space-y-2 rounded-lg px-3 py-[9px] transition-[background-color,border-color] duration-200',
                 m.isRedLine ? 'bg-danger-soft' : 'bg-soft',
-                m.id === lineId && 'ring-2 ring-brand-line',
+                m.id === lineId && 'animate-locate-pulse ring-2 ring-brand-line',
               )}
             >
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">

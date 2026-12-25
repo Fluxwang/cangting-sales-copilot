@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { usePresence } from '../lib/motion'
 import { toneSoft, toneText } from '../lib/tone'
 import type { Tone } from '../types/api'
 import { cx } from './ui'
@@ -7,34 +8,51 @@ import { cx } from './ui'
  * 弹窗外壳，尺寸与间距对应 Figma「第二版」的两个弹窗：
  * 头部（标题 + 标签 + 关闭）、可滚动的正文、底部（左侧提示 + 右侧按钮）。
  */
-export function Modal({ label, title, badge, footnote, actions, hidden = false, onClose, children }: {
+export function Modal({ label, title, badge, footnote, actions, open = true, hidden = false, onClose, children }: {
   /** 读屏用的弹窗名称 */
   label: string
   title: string
   badge?: ReactNode
   footnote?: ReactNode
   actions?: ReactNode
+  /** 是否处于打开状态（关闭时播放离场动画） */
+  open?: boolean
   /** 暂时收起但保留内部状态 */
   hidden?: boolean
   onClose: () => void
   children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  const shown = open && !hidden
+  const { mounted, state } = usePresence(shown, 160)
+  const visible = mounted
 
-  // 内部没有自动聚焦的控件时，让键盘焦点落在弹窗上
+  // 显示时（含从挂起恢复）若内部没有聚焦控件，让键盘焦点落在弹窗上
   useEffect(() => {
-    if (!panel.current?.contains(document.activeElement)) panel.current?.focus()
-  }, [])
+    if (shown && !panel.current?.contains(document.activeElement)) panel.current?.focus()
+  }, [shown])
 
   return (
-    <div className={cx('fixed inset-0 z-40 items-center justify-center bg-ink/30 p-3 lg:p-6', hidden ? 'hidden' : 'flex')} onClick={onClose}>
+    <div
+      aria-hidden={!shown || undefined}
+      inert={!shown || undefined}
+      className={cx(
+        'fixed inset-0 z-40 items-center justify-center bg-ink/30 p-3 backdrop-blur-[1.5px] lg:p-6',
+        visible ? 'flex' : 'hidden',
+        state === 'open' ? 'animate-backdrop-in' : 'pointer-events-none animate-backdrop-out',
+      )}
+      onClick={onClose}
+    >
       <div
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="flex max-h-full w-full max-w-[520px] flex-col gap-3.5 rounded-xl border border-line bg-card px-5 py-4.5 shadow-[0_12px_32px_#141f3d1f] outline-none"
+        className={cx(
+          'flex max-h-full w-full max-w-[520px] flex-col gap-3.5 rounded-xl border border-line bg-card px-5 py-4.5 shadow-[0_12px_32px_#141f3d1f] outline-none',
+          state === 'open' ? 'animate-dialog-in' : 'animate-dialog-out',
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex shrink-0 items-center justify-between gap-2">
@@ -42,7 +60,14 @@ export function Modal({ label, title, badge, footnote, actions, hidden = false, 
             <h2 className="truncate text-[15px]/[23px] font-bold max-lg:whitespace-normal">{title}</h2>
             {badge}
           </div>
-          <button type="button" aria-label="关闭" className="shrink-0 text-[13px]/5 text-mute hover:text-ink" onClick={onClose}>✕</button>
+          <button
+            type="button"
+            aria-label="关闭"
+            className="-mr-1 shrink-0 rounded p-1 text-[13px]/5 text-mute transition-colors duration-150 hover:bg-soft hover:text-ink active:scale-95"
+            onClick={onClose}
+          >
+            ✕
+          </button>
         </header>
         <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto">{children}</div>
         {(footnote || actions) && (

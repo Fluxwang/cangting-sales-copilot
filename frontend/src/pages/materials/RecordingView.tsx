@@ -32,7 +32,7 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
   const speakerSelectOptions = data.speakerOptions.map((o) => ({ value: o.id, label: o.label }))
 
   return (
-    <>
+    <div className="animate-view-in flex flex-1 flex-col gap-3.5">
       <Card className="space-y-3 px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -93,34 +93,39 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
           </div>
         </div>
 
-        {lines.length === 0 && <p className="py-6 text-center text-mute">该片段暂无转写内容</p>}
-        {lines.map((l) => {
-          const speaker = speakerOf(l.speakerId)
-          const active = l.id === lineId
-          return (
-            <div
-              key={l.id}
-              ref={active ? scrollRef : undefined}
-              className={cx('flex flex-col gap-1.5 rounded-lg border px-3 py-2 @[820px]/main:flex-row @[820px]/main:items-start @[820px]/main:gap-3', active ? 'border-brand-line bg-brand-soft' : 'border-transparent bg-soft')}
-            >
-              <div className="flex flex-wrap items-center gap-2 @[820px]/main:contents">
-                <b className={cx('shrink-0 text-[11px] @[820px]/main:order-1', active ? 'text-brand' : 'text-mute')}>[{l.time}]</b>
-                <span className="shrink-0 @[820px]/main:order-2 @[820px]/main:w-[116px]">
-                  <PersonChip role={speaker.role}>
-                    {speaker.code} · {speaker.name}
-                  </PersonChip>
-                </span>
-                {l.tag && <span className="shrink-0 @[820px]/main:order-4"><TagChip tag={l.tag} raised={active} /></span>}
+        <div key={`${segment.id}-${keyOnly}`} className="animate-fade-in space-y-2.5">
+          {lines.length === 0 && <p className="py-6 text-center text-mute">该片段暂无转写内容</p>}
+          {lines.map((l) => {
+            const speaker = speakerOf(l.speakerId)
+            const active = l.id === lineId
+            return (
+              <div
+                key={l.id}
+                ref={active ? scrollRef : undefined}
+                className={cx(
+                  'flex flex-col gap-1.5 rounded-lg border px-3 py-2 transition-[background-color,border-color] duration-200 @[820px]/main:flex-row @[820px]/main:items-start @[820px]/main:gap-3',
+                  active ? 'animate-locate-pulse border-brand-line bg-brand-soft' : 'border-transparent bg-soft',
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-2 @[820px]/main:contents">
+                  <b className={cx('shrink-0 text-[11px] @[820px]/main:order-1', active ? 'text-brand' : 'text-mute')}>[{l.time}]</b>
+                  <span className="shrink-0 @[820px]/main:order-2 @[820px]/main:w-[116px]">
+                    <PersonChip role={speaker.role}>
+                      {speaker.code} · {speaker.name}
+                    </PersonChip>
+                  </span>
+                  {l.tag && <span className="shrink-0 @[820px]/main:order-4"><TagChip tag={l.tag} raised={active} /></span>}
+                </div>
+                <div className={cx('min-w-0 flex-1 @[820px]/main:order-3', active && 'font-medium')}>
+                  <p>{l.text}</p>
+                  {l.correction && <p className="text-[11px] text-mute">{l.correction}</p>}
+                </div>
               </div>
-              <div className={cx('min-w-0 flex-1 @[820px]/main:order-3', active && 'font-medium')}>
-                <p>{l.text}</p>
-                {l.correction && <p className="text-[11px] text-mute">{l.correction}</p>}
-              </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </Card>
-    </>
+    </div>
   )
 }
 
@@ -154,6 +159,13 @@ function Player({ src, duration }: { src: string | null; duration: string }) {
       >
         {playing ? '❚❚ 暂停' : '▶ 播放'}
       </Button>
+      {playing && (
+        <span aria-hidden="true" className="flex h-3 shrink-0 items-end gap-[2px]">
+          <span className="animate-eq-bar h-full w-[2px] rounded-full bg-brand" style={{ animationDelay: '0ms', animationDuration: '0.72s' }} />
+          <span className="animate-eq-bar h-full w-[2px] rounded-full bg-brand" style={{ animationDelay: '180ms', animationDuration: '0.88s' }} />
+          <span className="animate-eq-bar h-full w-[2px] rounded-full bg-brand" style={{ animationDelay: '90ms', animationDuration: '0.64s' }} />
+        </span>
+      )}
       <b className="text-[11px] text-brand tabular-nums">{clock(position)}</b>
       <input
         type="range"
@@ -174,7 +186,7 @@ function Player({ src, duration }: { src: string | null; duration: string }) {
           setRate(next)
           if (audio.current) audio.current.playbackRate = next
         }}
-        className="w-8 text-[11px] font-medium text-sub"
+        className="min-w-9 rounded px-1 py-0.5 text-[11px] font-medium text-sub transition-[background-color,transform] duration-150 enabled:hover:bg-card enabled:active:scale-95"
       >
         {rate.toFixed(rate % 1 ? 2 : 1)}x
       </button>

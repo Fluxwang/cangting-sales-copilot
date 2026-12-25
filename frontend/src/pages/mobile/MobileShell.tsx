@@ -42,7 +42,7 @@ export function MobileShell({ projectId, resumeBar }: { projectId: string; resum
         )}
       </header>
 
-      <main ref={board} className={cx('min-h-0 flex-1 overflow-y-auto', tab !== 'board' && 'hidden')}>
+      <main ref={board} className={cx('min-h-0 flex-1 overflow-y-auto', tab === 'board' ? 'animate-tab-in' : 'hidden')}>
         <BoardTab projectId={projectId} restOpen={restOpen} onToggleRest={() => setRestOpen((v) => !v)} />
       </main>
       <AssistantTab
@@ -61,11 +61,21 @@ export function MobileShell({ projectId, resumeBar }: { projectId: string; resum
               type="button"
               aria-current={tab === id ? 'page' : undefined}
               onClick={() => setTab(id)}
-              className={cx('flex min-h-11 flex-1 flex-col items-center justify-center gap-[3px] text-[11px]/[14px]', tab === id ? 'font-bold text-brand' : 'font-medium text-mute')}
+              className={cx(
+                'relative flex min-h-11 flex-1 flex-col items-center justify-center gap-[3px] text-[11px]/[14px] transition-[color,transform] duration-150 ease-smooth active:scale-95',
+                tab === id ? 'font-bold text-brand' : 'font-medium text-mute',
+              )}
             >
               <span
                 aria-hidden="true"
-                className="size-[18px] bg-current"
+                className={cx(
+                  'pointer-events-none absolute top-0 h-0.5 w-8 rounded-full bg-brand transition-[transform,opacity] duration-200 ease-smooth',
+                  tab === id ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0',
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className={cx('size-[18px] bg-current transition-transform duration-150 ease-smooth', tab === id && 'scale-105')}
                 style={{ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")`, maskSize: '100% 100%', WebkitMaskSize: '100% 100%' }}
               />
               {label}

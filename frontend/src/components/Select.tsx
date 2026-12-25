@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { usePresence } from '../lib/motion'
 import { Icon } from './icons'
 import { cx } from './ui'
 
@@ -77,6 +78,8 @@ export function Select<T extends string = string>({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null)
+  const [placement, setPlacement] = useState<'below' | 'above'>('below')
+  const { mounted, state } = usePresence(open, 140)
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -90,7 +93,6 @@ export function Select<T extends string = string>({
 
   const closeMenu = (restoreFocus = false) => {
     setOpen(false)
-    setMenuStyle(null)
     setActiveIndex(-1)
     if (restoreFocus) triggerRef.current?.focus()
   }
@@ -101,6 +103,7 @@ export function Select<T extends string = string>({
       selectedIndex >= 0 && !options[selectedIndex]?.disabled
         ? selectedIndex
         : -1
+    setMenuStyle(null)
     setActiveIndex(initialIndex ?? fallback)
     setOpen(true)
   }
@@ -113,7 +116,6 @@ export function Select<T extends string = string>({
   useEffect(() => {
     if (disabled && open) {
       setOpen(false)
-      setMenuStyle(null)
       setActiveIndex(-1)
     }
   }, [disabled, open])
@@ -134,6 +136,7 @@ export function Select<T extends string = string>({
     const menuHeight = Math.min(Math.ceil(menuEl.scrollHeight) + 2, MAX_MENU_HEIGHT)
 
     if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
+      setPlacement('above')
       setMenuStyle({
         left,
         bottom: window.innerHeight - triggerRect.top + GAP,
@@ -141,6 +144,7 @@ export function Select<T extends string = string>({
         maxHeight: Math.min(MAX_MENU_HEIGHT, Math.max(80, Math.floor(spaceAbove))),
       })
     } else {
+      setPlacement('below')
       setMenuStyle({
         left,
         top: triggerRect.bottom + GAP,
@@ -262,7 +266,7 @@ export function Select<T extends string = string>({
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleKeyDown}
         className={cx(
-          'inline-flex items-center justify-between border bg-card font-medium text-ink transition-colors duration-150 outline-none disabled:cursor-not-allowed disabled:opacity-50',
+          'inline-flex items-center justify-between border bg-card font-medium text-ink transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-smooth outline-none disabled:cursor-not-allowed disabled:opacity-50 enabled:active:scale-[0.98]',
           size === 'sm'
             ? 'gap-1.5 rounded-[5px] px-2 py-[3px] text-[11px]/4'
             : 'h-8 gap-2 rounded-lg px-2.5 text-xs/5',
@@ -278,14 +282,14 @@ export function Select<T extends string = string>({
         <Icon
           name="chevronDown"
           className={cx(
-            'transition-transform duration-150 motion-reduce:transition-none',
+            'transition-transform duration-150 ease-smooth motion-reduce:transition-none',
             size === 'sm' ? 'size-3' : 'size-3.5',
             open ? 'rotate-180 text-brand' : 'text-mute',
           )}
         />
       </button>
 
-      {open &&
+      {mounted &&
         createPortal(
           <div
             ref={menuRef}
@@ -293,7 +297,16 @@ export function Select<T extends string = string>({
             role="listbox"
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
-            className="fixed z-50 w-max max-w-[calc(100vw-24px)] space-y-0.5 overflow-y-auto rounded-lg border border-line-strong bg-card p-1 shadow-[0_8px_24px_#15262a24] outline-none"
+            aria-hidden={state === 'closed' || undefined}
+            className={cx(
+              'fixed z-50 w-max max-w-[calc(100vw-24px)] space-y-0.5 overflow-y-auto rounded-lg border border-line-strong bg-card p-1 shadow-[0_8px_24px_#15262a24] outline-none',
+              state === 'closed' && 'pointer-events-none',
+              menuStyle && (
+                placement === 'below'
+                  ? (state === 'open' ? 'origin-top animate-popover-in-down' : 'origin-top animate-popover-out-down')
+                  : (state === 'open' ? 'origin-bottom animate-popover-in-up' : 'origin-bottom animate-popover-out-up')
+              ),
+            )}
             style={menuStyle ?? { top: 0, left: 0, maxHeight: MAX_MENU_HEIGHT, visibility: 'hidden' }}
           >
             {options.map((opt, index) => {
@@ -332,7 +345,7 @@ export function Select<T extends string = string>({
                 >
                   <span className="min-w-0 truncate whitespace-nowrap">{opt.label}</span>
                   <span className="flex size-3 shrink-0 items-center justify-center">
-                    {isSelected && <Icon name="check" className="size-3 text-brand" />}
+                    {isSelected && <Icon name="check" className="animate-check-pop size-3 text-brand" />}
                   </span>
                 </div>
               )

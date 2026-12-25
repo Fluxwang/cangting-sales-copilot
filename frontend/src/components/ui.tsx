@@ -29,12 +29,54 @@ export const PersonChip = ({ role, children }: { role: PersonRole | null; childr
   <span className={cx(chipBase, role ? personSoft[role] : toneSoft.muted)}>{children}</span>
 )
 
+/** 轻量细环加载指示器，颜色随当前文字色 */
+export function Spinner({ className = 'size-3' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'inline-block shrink-0 animate-spin rounded-full border-2 border-current/25 border-t-current motion-reduce:animate-none',
+        className,
+      )}
+    />
+  )
+}
+
+/** 基于 CSS Grid 行高的平滑折叠容器，闭合时自动禁用交互与读屏访问 */
+export function Collapsible({ open, className, contentClassName, children }: {
+  open: boolean
+  className?: string
+  contentClassName?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      aria-hidden={!open || undefined}
+      inert={!open || undefined}
+      className={cx(
+        'grid transition-[grid-template-rows,opacity] duration-[240ms] ease-smooth',
+        open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        className,
+      )}
+    >
+      <div className={cx('min-h-0 overflow-hidden', contentClassName)}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /** 筛选、切换类小按钮：浅底加边表示选中 */
 export const Toggle = ({ active, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { active: boolean }) => (
   <button
     type="button"
     aria-pressed={active}
-    className={cx('rounded border px-2 py-0.5 text-[11px]/4 font-medium', active ? 'border-brand-line bg-brand-soft text-brand' : 'border-line-strong bg-card text-ink hover:bg-soft')}
+    className={cx(
+      'rounded border px-2 py-0.5 text-[11px]/4 font-medium transition-[background-color,border-color,color,transform] duration-150 ease-smooth active:scale-[0.97]',
+      active
+        ? 'border-brand-line bg-brand-soft text-brand'
+        : 'border-line-strong bg-card text-ink hover:border-line-control hover:bg-soft',
+    )}
     {...props}
   />
 )
@@ -47,9 +89,11 @@ export function Button({ variant = 'outline', size = 'sm', className, ...props }
     <button
       type="button"
       className={cx(
-        'inline-flex shrink-0 items-center justify-center gap-1 font-medium whitespace-nowrap transition disabled:opacity-50',
+        'inline-flex shrink-0 items-center justify-center gap-1 font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-smooth focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50 enabled:active:scale-[0.97]',
         size === 'sm' ? 'rounded-[5px] px-2.5 py-1 text-[11px]/4' : 'rounded-md px-3 py-1.5 text-xs/[18px]',
-        variant === 'primary' ? 'bg-brand text-on-solid enabled:hover:bg-brand-hover' : 'border border-line-strong bg-card text-ink enabled:hover:bg-soft',
+        variant === 'primary'
+          ? 'bg-brand text-on-solid enabled:hover:bg-brand-hover'
+          : 'border border-line-strong bg-card text-ink enabled:hover:border-line-control enabled:hover:bg-soft',
         className,
       )}
       {...props}
@@ -66,7 +110,7 @@ export function PageContainer({ className, children }: {
   children: ReactNode
 }) {
   return (
-    <div className={cx('mx-auto w-full max-w-[1440px]', className)}>
+    <div className={cx('animate-page-in mx-auto w-full max-w-[1440px]', className)}>
       {children}
     </div>
   )
@@ -79,8 +123,13 @@ export function Query<D>({ query, children }: {
 }) {
   if (query.data !== undefined) return children(query.data)
   return (
-    <div className="p-6 text-center text-mute" role={query.error ? 'alert' : 'status'}>
-      {query.error ? query.error.message : '加载中…'}
+    <div className="animate-fade-in p-6 text-center text-mute" role={query.error ? 'alert' : 'status'}>
+      {query.error ? query.error.message : (
+        <span className="inline-flex items-center gap-2">
+          <Spinner className="size-3.5 text-brand" />
+          加载中…
+        </span>
+      )}
     </div>
   )
 }

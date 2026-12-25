@@ -15,7 +15,7 @@ export function AssistantToggle({ ref, open, onClick }: {
       type="button"
       aria-expanded={open}
       onClick={onClick}
-      className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-chrome-raised px-2.5 text-xs/[17px] font-medium whitespace-nowrap text-chrome-text hover:bg-brand"
+      className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-chrome-raised px-2.5 text-xs/[17px] font-medium whitespace-nowrap text-chrome-text transition-[background-color,transform] duration-150 ease-smooth hover:bg-brand active:scale-[0.97]"
     >
       <img src={sparkleIcon} alt="" className="shrink-0" />
       {open ? '收起' : '展开'} AI 助手

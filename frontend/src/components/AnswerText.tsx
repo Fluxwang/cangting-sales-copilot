@@ -59,7 +59,7 @@ function Marker({ source, number }: { source: SourceRef; number: number }) {
       onClick={(e) => openSource(source.id, e.currentTarget.getBoundingClientRect())}
       // after 伪元素把可点范围扩大到数字周围
       // leading-none：继承正文行高时，这套中文字体的数字会偏下约 1px
-      className="relative ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-soft px-1 align-text-top text-[10px]/none font-bold text-brand after:absolute after:-inset-x-px after:-inset-y-1.5 hover:bg-brand hover:text-on-solid"
+      className="relative ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-soft px-1 align-text-top text-[10px]/none font-bold text-brand transition-[background-color,color,transform] duration-150 ease-smooth after:absolute after:-inset-x-px after:-inset-y-1.5 hover:scale-110 hover:bg-brand hover:text-on-solid active:scale-95"
     >
       {number}
     </button>

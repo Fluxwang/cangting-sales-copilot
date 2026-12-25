@@ -9,8 +9,8 @@ export function ThreadMessages({ messages, assistantClass = 'bg-soft' }: {
 }) {
   return messages.map((message) => (
     <div key={message.id} className={cx(
-      'rounded-[10px] p-3',
-      message.role === 'user' ? 'ml-auto max-w-[290px] bg-brand-soft' : assistantClass,
+      'animate-message-in rounded-[10px] p-3',
+      message.role === 'user' ? 'ml-auto max-w-[290px] origin-bottom-right bg-brand-soft' : cx('origin-bottom-left', assistantClass),
     )}>
       {message.role === 'user'
         ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.text}</p>

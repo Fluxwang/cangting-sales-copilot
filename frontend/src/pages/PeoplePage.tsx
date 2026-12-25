@@ -57,10 +57,20 @@ function Board({ board }: { board: PeopleBoard }) {
         <span className="flex items-center gap-1 text-[11px] text-private"><Icon name="lock" />{board.pathWarning}</span>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 @[820px]/main:grid-cols-2">
-        {primary.map((p) => <PrimaryCard key={p.id} person={p} />)}
+      <div key={filter} className="animate-view-in space-y-3.5">
+        <div className="grid grid-cols-1 items-start gap-4 @[820px]/main:grid-cols-2">
+          {primary.map((p, index) => (
+            <div key={p.id} className="animate-card-in" style={{ animationDelay: `${Math.min(index, 4) * 40}ms` }}>
+              <PrimaryCard person={p} />
+            </div>
+          ))}
+        </div>
+        {secondary.map((p, index) => (
+          <div key={p.id} className="animate-card-in" style={{ animationDelay: `${Math.min(primary.length + index, 4) * 40}ms` }}>
+            <SecondaryCard person={p} />
+          </div>
+        ))}
       </div>
-      {secondary.map((p) => <SecondaryCard key={p.id} person={p} />)}
 
       <Card className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

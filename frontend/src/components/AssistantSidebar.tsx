@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
 import sparkleIcon from '../assets/sparkle-chrome.svg'
+import { prefersReducedMotion } from '../lib/motion'
 import { AssistantToggle } from './AssistantToggle'
 import { useOverlay } from './overlay'
 import { PendingReply } from './PendingReply'
@@ -26,10 +27,25 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
   const { openDraft, hasActiveModal } = useOverlay()
   const [text, setText] = useState('')
   const list = useRef<HTMLDivElement>(null)
+  const didInitialScroll = useRef(false)
+  const prevOpen = useRef(open)
   const count = thread.data?.messages.length
 
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight })
+    if (!open || !list.current) {
+      prevOpen.current = open
+      return
+    }
+    const openingNow = !prevOpen.current
+    prevOpen.current = open
+    const smooth = didInitialScroll.current && !openingNow && !prefersReducedMotion()
+    if (count !== undefined || send.isPending) {
+      list.current.scrollTo({
+        top: list.current.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto',
+      })
+      if (count !== undefined) didInitialScroll.current = true
+    }
   }, [count, open, send.isPending])
 
   useEffect(() => {
@@ -59,7 +75,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
           aria-hidden="true"
           onClick={onCollapse}
           className={cx(
-            'fixed inset-0 z-20 bg-ink/25 transition-opacity duration-200 motion-reduce:transition-none',
+            'fixed inset-0 z-20 bg-ink/25 backdrop-blur-[1.5px] transition-opacity duration-[240ms] ease-smooth motion-reduce:transition-none',
             open ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
         />
@@ -69,11 +85,11 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
         aria-hidden={!open || undefined}
         className={docked
           ? cx(
-            'flex h-full shrink-0 justify-end overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none',
+            'flex h-full shrink-0 justify-end overflow-hidden transition-[width] duration-[260ms] ease-smooth motion-reduce:transition-none',
             open ? 'w-[350px] min-[1440px]:w-[380px]' : 'w-0',
           )
           : cx(
-            'fixed inset-y-0 right-0 z-30 w-[360px] max-w-[calc(100vw-32px)] overflow-hidden bg-card shadow-[-8px_0_24px_#15262a24] transition-transform duration-200 ease-out motion-reduce:transition-none',
+            'fixed inset-y-0 right-0 z-30 w-[360px] max-w-[calc(100vw-32px)] overflow-hidden bg-card shadow-[-8px_0_24px_#15262a24] transition-transform duration-[260ms] ease-smooth motion-reduce:transition-none',
             open ? 'translate-x-0' : 'translate-x-full',
           )}
       >
@@ -112,7 +128,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
           <footer className="border-t border-l border-line px-3.5 pt-3 pb-3.5">
             {send.error && <p role="alert" className="mb-2 text-danger">{send.error.message}</p>}
             <form
-              className="rounded-lg border border-line-strong px-3 py-2.5 focus-within:border-brand"
+              className="rounded-lg border border-line-strong px-3 py-2.5 transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand-soft"
               onSubmit={(e) => { e.preventDefault(); submit(text, true) }}
             >
               <textarea
