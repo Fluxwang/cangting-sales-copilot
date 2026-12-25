@@ -41,7 +41,7 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
   }
 
   const shortcuts = [
-    { label: '提醒贺旭红线', run: () => submit('提醒贺旭红线'), disabled: send.isPending },
+    { label: '提醒贺旭红线', run: () => submit('和贺旭沟通要注意什么？'), disabled: send.isPending },
     { label: '起草问研发话术', run: () => openDraft('rnd') },
     { label: '看下周一待办', run: onShowRestTodos },
   ]
