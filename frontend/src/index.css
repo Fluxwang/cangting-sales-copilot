@@ -54,7 +54,7 @@
 
 body {
   @apply bg-canvas font-sans text-xs/[19px] text-ink antialiased;
-  /* 桌面端与分屏适配（>= 1024px），设计基准宽 1440 */
+  /* >= 1024px 是桌面与分屏布局（设计基准宽 1440），更窄时用手机端双 Tab */
 }
 
 button:not(:disabled) {

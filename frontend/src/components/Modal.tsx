@@ -27,7 +27,7 @@ export function Modal({ label, title, badge, footnote, actions, hidden = false, 
   }, [])
 
   return (
-    <div className={cx('fixed inset-0 z-40 items-center justify-center bg-ink/30 p-6', hidden ? 'hidden' : 'flex')} onClick={onClose}>
+    <div className={cx('fixed inset-0 z-40 items-center justify-center bg-ink/30 p-3 lg:p-6', hidden ? 'hidden' : 'flex')} onClick={onClose}>
       <div
         ref={panel}
         tabIndex={-1}
@@ -39,16 +39,16 @@ export function Modal({ label, title, badge, footnote, actions, hidden = false, 
       >
         <header className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-[15px]/[23px] font-bold">{title}</h2>
+            <h2 className="truncate text-[15px]/[23px] font-bold max-lg:whitespace-normal">{title}</h2>
             {badge}
           </div>
           <button type="button" aria-label="关闭" className="shrink-0 text-[13px]/5 text-mute hover:text-ink" onClick={onClose}>✕</button>
         </header>
         <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto">{children}</div>
         {(footnote || actions) && (
-          <footer className="flex shrink-0 items-center justify-between gap-3">
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <span className="text-[11px]/[17px] text-mute">{footnote}</span>
-            <div className="flex shrink-0 items-start gap-2">{actions}</div>
+            <div className="ml-auto flex shrink-0 items-start gap-2">{actions}</div>
           </footer>
         )}
       </div>

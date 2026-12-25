@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
 import { useMe, useProjects, useResetDemo } from '../api/hooks'
+import { useMediaQuery } from '../lib/useMediaQuery'
+import { MobileShell } from '../pages/mobile/MobileShell'
 import { AssistantSidebar } from './AssistantSidebar'
 import { AssistantToggle } from './AssistantToggle'
 import { OverlayProvider, useOverlay } from './overlay'
 import { Button, cx } from './ui'
 
+const DESKTOP_QUERY = '(min-width: 1024px)'
 const DOCKED_QUERY = '(min-width: 1360px)'
 
 export function AppLayout() {
   const { projectId = '' } = useParams()
+  const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const [isDocked, setIsDocked] = useState(() => window.matchMedia(DOCKED_QUERY).matches)
   const [assistantOpen, setAssistantOpen] = useState(() => window.matchMedia(DOCKED_QUERY).matches)
   const expandBtnRef = useRef<HTMLButtonElement>(null)
@@ -38,31 +42,29 @@ export function AppLayout() {
 
   return (
     <OverlayProvider onLocate={() => { if (!isDocked) setAssistantOpen(false) }}>
-      <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-card px-6 text-center lg:hidden">
-        <h1 className="text-lg font-bold">请用电脑访问</h1>
-        <p className="text-sub">澜析的演示需要更宽的屏幕。</p>
-      </div>
-      <div className="hidden h-screen overflow-hidden lg:flex">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Header
+      {!isDesktop ? <MobileShell projectId={projectId} resumeBar={<ResumeBar />} /> : (
+        <div className="flex h-screen overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Header
+              projectId={projectId}
+              assistantOpen={assistantOpen}
+              expandBtnRef={expandBtnRef}
+              onExpandAssistant={handleExpand}
+            />
+            <main className="@container/main min-h-0 flex-1 overflow-y-auto">
+              <Outlet />
+            </main>
+            <ResumeBar />
+          </div>
+          <AssistantSidebar
             projectId={projectId}
-            assistantOpen={assistantOpen}
-            expandBtnRef={expandBtnRef}
-            onExpandAssistant={handleExpand}
+            open={assistantOpen}
+            docked={isDocked}
+            collapseBtnRef={collapseBtnRef}
+            onCollapse={handleCollapse}
           />
-          <main className="@container/main min-h-0 flex-1 overflow-y-auto">
-            <Outlet />
-          </main>
-          <ResumeBar />
         </div>
-        <AssistantSidebar
-          projectId={projectId}
-          open={assistantOpen}
-          docked={isDocked}
-          collapseBtnRef={collapseBtnRef}
-          onCollapse={handleCollapse}
-        />
-      </div>
+      )}
     </OverlayProvider>
   )
 }

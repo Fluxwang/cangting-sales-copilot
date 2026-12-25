@@ -155,7 +155,7 @@ function TodoList({ groups, projectId }: { groups: TodoGroup[]; projectId: strin
   )
 }
 
-function TodoItem({ todo, urgent, projectId }: { todo: Todo; urgent: boolean; projectId: string }) {
+export function TodoItem({ todo, urgent, projectId }: { todo: Todo; urgent: boolean; projectId: string }) {
   const toggle = useToggleTodo(projectId)
   const { openDraft, toast } = useOverlay()
   // 请求进行中先按目标状态显示，失败后自动回到服务端状态

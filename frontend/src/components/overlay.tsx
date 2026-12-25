@@ -204,6 +204,7 @@ function SourcePopover({ id, anchor, onClose, onLocate }: {
                 {s.location && (
                   <Button
                     variant="primary"
+                    className="max-lg:hidden"
                     onClick={() => {
                       const { category, segmentId, lineId } = s.location!
                       const search = new URLSearchParams({ line: lineId, ...(segmentId && { segment: segmentId }) })

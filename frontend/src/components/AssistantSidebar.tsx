@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type Ref } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
 import sparkleIcon from '../assets/sparkle-chrome.svg'
 import { AssistantToggle } from './AssistantToggle'
-import { SourceChips, useOverlay } from './overlay'
+import { useOverlay } from './overlay'
+import { PendingReply } from './PendingReply'
+import { ThreadMessages } from './ThreadMessages'
 import { Button, cx, Query } from './ui'
 
 const SHORTCUTS = [
@@ -28,7 +30,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight })
-  }, [count, open])
+  }, [count, open, send.isPending])
 
   useEffect(() => {
     if (docked || !open || hasActiveModal) return
@@ -98,23 +100,11 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
                       ))}
                     </div>
                   </section>
-                  {messages.map((message) => (
-                    <div key={message.id} className={cx(
-                      'rounded-[10px] p-3',
-                      message.role === 'user' ? 'ml-auto max-w-[290px] bg-brand-soft' : 'bg-soft',
-                    )}>
-                      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.text}</p>
-                      {message.sources.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          <SourceChips sources={message.sources} />
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                  <ThreadMessages messages={messages} />
                 </>
               )}
             </Query>
-            {send.isPending && <p role="status" className="text-mute">正在查看资料…</p>}
+            {send.isPending && <PendingReply projectId={projectId} question={send.variables} />}
           </div>
 
           <footer className="border-t border-l border-line px-3.5 pt-3 pb-3.5">

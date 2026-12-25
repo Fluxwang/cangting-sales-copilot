@@ -45,10 +45,18 @@ export const useAssignSpeaker = (pid: string) =>
     }),
   )
 
-export const useSendMessage = (pid: string) =>
-  useWrite((text: string) =>
-    request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, { text }),
-  )
+/** 提问只改变对话，直接把回答接到缓存里，避免“等待中”和正式消息同时出现 */
+export function useSendMessage(pid: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (text: string) =>
+      request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, { text }),
+    onSuccess: ({ messages }) => client.setQueryData<T.AssistantThread>(
+      [`${project(pid)}/assistant/thread`],
+      (thread) => thread && { messages: [...thread.messages, ...messages] },
+    ),
+  })
+}
 
 export const useCheck = (pid: string) =>
   useMutation({ mutationFn: (v: { route: T.OutboundRoute; text: string }) =>

@@ -114,6 +114,13 @@ def test_draft_automatically_checks_and_reports_generation_failure(tmp_path):
         assert '起草' in failure.json()['detail']
 
 
+def test_answer_text_citations_get_sources_even_when_not_listed(tmp_path):
+    model = FakeModel({'answer': '公司名先别放。[wx-1349][wx-1352, made-up]', 'sourceIds': ['wx-1352']})
+    with client(tmp_path, model) as app:
+        reply = app.post(MESSAGES, json={'text': '贺旭提过什么？'}).json()['messages'][1]
+        assert [s['id'] for s in reply['sources']] == ['wx-1352', 'wx-1349']
+
+
 def test_answers_filter_citations_and_share_persistent_thread(tmp_path):
     model = FakeModel(
         {'answer': '6.8 万按两桥估算且未含差旅，现只算单桥和差旅。', 'sourceIds': ['card-estimate', 'rec1-0312', 'memo-6', 'made-up']},
