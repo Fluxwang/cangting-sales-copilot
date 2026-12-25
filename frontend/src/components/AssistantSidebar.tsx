@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
+import panelCloseIcon from '../assets/panel-right-close.svg'
+import sparkleIcon from '../assets/sparkle-chrome.svg'
 import { toneText } from '../lib/tone'
 import type { AssistantContext } from '../types/api'
 import { Icon } from './icons'
@@ -15,7 +17,12 @@ const TOOLS = [
 
 const toolClass = 'inline-flex items-center gap-1 rounded border border-line-strong bg-card px-2 py-0.5 text-[11px]/4 font-medium hover:bg-soft'
 
-export function AssistantSidebar({ projectId, context }: { projectId: string; context: AssistantContext }) {
+export function AssistantSidebar({ projectId, context, open, onCollapse }: {
+  projectId: string
+  context: AssistantContext
+  open: boolean
+  onCollapse: () => void
+}) {
   const thread = useThread(projectId, context)
   const send = useSendMessage(projectId, context)
   const files = useFileUpload(projectId)
@@ -26,7 +33,7 @@ export function AssistantSidebar({ projectId, context }: { projectId: string; co
   const count = thread.data?.messages.length
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight })
-  }, [count])
+  }, [count, open])
 
   const submit = (value: string, onSuccess?: () => void) => {
     if (!value.trim() || send.isPending) return
@@ -34,13 +41,25 @@ export function AssistantSidebar({ projectId, context }: { projectId: string; co
   }
 
   return (
-    <aside className="flex w-[380px] shrink-0 flex-col border-l border-line bg-card">
-      <header className="flex items-center justify-between border-b border-line px-4 py-3.5">
-        <h2 className="flex items-center gap-1 text-sm/[21px] font-bold"><Icon name="sparkle" className="size-3 text-brand" />AI 销售助手</h2>
-        <span className="rounded bg-fill px-2 py-0.5 text-[11px]/4 font-medium text-sub">与手机飞书同源</span>
+    // 收起时只隐藏不卸载，保留没发出的文字
+    <aside className={cx('w-[380px] shrink-0 flex-col bg-card', open ? 'flex' : 'hidden')}>
+      <header className="flex h-14 shrink-0 items-center justify-between bg-chrome pr-5 pl-4">
+        <h2 className="flex items-center gap-1.5 text-sm/5 font-bold text-chrome-text"><img src={sparkleIcon} alt="" />AI 销售助手</h2>
+        <div className="flex items-center gap-2.5">
+          <span className="px-2 text-[11px]/4 font-medium text-chrome-sub">与手机飞书同源</span>
+          <button
+            type="button"
+            aria-expanded
+            aria-label="收起 AI 助手"
+            onClick={onCollapse}
+            className="flex h-6 items-center gap-[5px] rounded-[5px] bg-chrome-raised px-2 text-[11px]/4 font-medium text-chrome-text hover:bg-brand"
+          >
+            <img src={panelCloseIcon} alt="" />收起
+          </button>
+        </div>
       </header>
 
-      <div ref={list} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4">
+      <div ref={list} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto border-l border-line p-4">
         <Query query={thread}>
           {({ notice, messages }) => (
             <>
@@ -78,7 +97,7 @@ export function AssistantSidebar({ projectId, context }: { projectId: string; co
         </Query>
       </div>
 
-      <footer className="space-y-2 border-t border-line px-3.5 pt-3 pb-3.5">
+      <footer className="space-y-2 border-t border-l border-line px-3.5 pt-3 pb-3.5">
         <button
           type="button"
           onClick={() => files.pick()}

@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { useMe, useProjects } from '../api/hooks'
+import panelOpenIcon from '../assets/panel-right-open.svg'
+import sparkleIcon from '../assets/sparkle-chrome-sm.svg'
 import type { AssistantContext } from '../types/api'
 import { AssistantSidebar } from './AssistantSidebar'
 import { OverlayProvider } from './overlay'
@@ -15,17 +18,25 @@ function useAssistantContext(): AssistantContext {
 export function AppLayout() {
   const { projectId = '' } = useParams()
   const context = useAssistantContext()
+  // 放在这里而不是侧栏内：侧栏随页面切换重建，收起状态要保留
+  const [assistantOpen, setAssistantOpen] = useState(true)
 
   return (
     <OverlayProvider>
-      <div className="flex h-screen flex-col">
-        <Header projectId={projectId} />
-        <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1 overflow-y-auto">
+      <div className="flex h-screen">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header projectId={projectId} assistantOpen={assistantOpen} onExpandAssistant={() => setAssistantOpen(true)} />
+          <main className="min-h-0 flex-1 overflow-y-auto">
             <Outlet />
           </main>
-          <AssistantSidebar key={`${projectId}/${context}`} projectId={projectId} context={context} />
         </div>
+        <AssistantSidebar
+          key={`${projectId}/${context}`}
+          projectId={projectId}
+          context={context}
+          open={assistantOpen}
+          onCollapse={() => setAssistantOpen(false)}
+        />
       </div>
     </OverlayProvider>
   )
@@ -33,7 +44,11 @@ export function AppLayout() {
 
 const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Shanghai' })
 
-function Header({ projectId }: { projectId: string }) {
+function Header({ projectId, assistantOpen, onExpandAssistant }: {
+  projectId: string
+  assistantOpen: boolean
+  onExpandAssistant: () => void
+}) {
   const projects = useProjects()
   const me = useMe()
   const navigate = useNavigate()
@@ -83,6 +98,20 @@ function Header({ projectId }: { projectId: string }) {
         )}
         {me.data && (
           <span className="rounded-[14px] bg-chrome-raised px-2.5 py-1 font-medium text-chrome-text">{me.data.name} · {me.data.role}</span>
+        )}
+        {!assistantOpen && (
+          // 只在点击「收起」后出现，autoFocus 让键盘焦点接着落在这里
+          <button
+            type="button"
+            autoFocus
+            aria-expanded={false}
+            onClick={onExpandAssistant}
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-chrome-raised px-2.5 text-xs/[17px] font-medium whitespace-nowrap text-chrome-text hover:bg-brand"
+          >
+            <img src={sparkleIcon} alt="" className="shrink-0" />
+            展开 AI 助手
+            <img src={panelOpenIcon} alt="" className="shrink-0" />
+          </button>
         )}
       </div>
     </header>
