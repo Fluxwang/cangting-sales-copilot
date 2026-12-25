@@ -73,6 +73,9 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     def assignments(visitor_id: str):
         return store.changes(visitor_id, 'speaker')
 
+    def speakers_confirmed(visitor_id: str) -> bool:
+        return bool(store.changes(visitor_id, 'recording').get('speakersConfirmed', False))
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         store.initialize()
@@ -135,7 +138,7 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
         if category not in materials.data:
             raise HTTPException(404, '资料不存在')
         if category == 'recording':
-            return materials.recording(assignments(visitor_id))
+            return dict(materials.recording(assignments(visitor_id)), speakersConfirmed=speakers_confirmed(visitor_id))
         if category == 'card':
             return dict(materials.data[category], updates=card_updates)
         return materials.data[category]
@@ -194,6 +197,12 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
             raise HTTPException(404, '线索不存在')
         store.change(visitor_id, 'lead', lead_id, body.marked, lead['marked'])
         return dict(lead, marked=body.marked)
+
+    @api.post('/projects/{project_id}/materials/recording/speakers/confirm')
+    def confirm_speakers(project_id: str, visitor_id: str = Depends(visitor)):
+        require_project(project_id)
+        store.change(visitor_id, 'recording', 'speakersConfirmed', True, False)
+        return {'speakersConfirmed': True}
 
     @api.patch('/projects/{project_id}/materials/recording/speakers/{speaker_id}')
     def update_speaker(project_id: str, speaker_id: str, body: SpeakerUpdate, visitor_id: str = Depends(visitor)):

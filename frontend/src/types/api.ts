@@ -231,6 +231,7 @@ export interface Recording {
   segments: { id: string; name: string; duration: string; audioUrl: string | null; lines: TranscriptLine[] }[]
   speakers: Speaker[]
   speakerOptions: SpeakerOption[]
+  speakersConfirmed: boolean
 }
 
 export interface ChatLine {

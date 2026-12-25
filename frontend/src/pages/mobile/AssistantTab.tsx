@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { useAssignSpeaker, useProjects, useRecording, useSendMessage, useThread } from '../../api/hooks'
+import { useAssignSpeaker, useConfirmSpeakers, useProjects, useRecording, useSendMessage, useThread } from '../../api/hooks'
 import { useOverlay } from '../../components/overlay'
 import { PendingReply } from '../../components/PendingReply'
 import { Select } from '../../components/Select'
 import { ThreadMessages } from '../../components/ThreadMessages'
-import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
+import { Button, Card, Chip, cx, PersonChip, Query } from '../../components/ui'
 import { timeParts } from '../../lib/time'
 import type { PersonRole, Recording } from '../../types/api'
 
@@ -111,9 +111,12 @@ const ROLES: Record<PersonRole, { rank: number; duty: string }> = {
 
 function SpeakerCard({ data, projectId, onDone }: { data: Recording; projectId: string; onDone: () => void }) {
   const assign = useAssignSpeaker(projectId)
+  const confirmSpeakers = useConfirmSpeakers(projectId)
   const { toast } = useOverlay()
   // 只记改动过的项，点确认后才保存
   const [changes, setChanges] = useState<Record<string, string>>({})
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
   const options = data.speakerOptions.map((o) => ({ value: o.id, label: o.label }))
   const roleOf = (id: string) => data.speakerOptions.find((o) => o.id === id)?.role ?? null
   const rank = (id: string) => {
@@ -123,17 +126,50 @@ function SpeakerCard({ data, projectId, onDone }: { data: Recording; projectId: 
   // 按已保存的结果排序，选择时行不会跳动
   const speakers = [...data.speakers].sort((a, b) => rank(a.assignedId) - rank(b.assignedId))
 
+  // 重置演示后同步清掉本地编辑态和未保存选项
+  useEffect(() => {
+    if (!data.speakersConfirmed) {
+      setEditing(false)
+      setChanges({})
+    }
+  }, [data.speakersConfirmed])
+
   const confirm = async () => {
+    if (saving) return
+    const wasConfirmed = data.speakersConfirmed
     const changed = data.speakers.filter((s) => changes[s.id] && changes[s.id] !== s.assignedId)
+    setSaving(true)
     try {
       for (const s of changed) await assign.mutateAsync({ speakerId: s.id, assignedId: changes[s.id]! })
+      if (!wasConfirmed) await confirmSpeakers.mutateAsync()
     } catch (error) {
       toast((error as Error).message)
       return
+    } finally {
+      setSaving(false)
     }
     setChanges({})
+    setEditing(false)
     toast(changed.length ? '说话人已更新' : '说话人已确认')
-    onDone()
+    if (!wasConfirmed) onDone()
+  }
+
+  if (data.speakersConfirmed && !editing) {
+    return (
+      <Card className="flex items-center justify-between gap-2 rounded-xl px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Chip tone="success">已确认</Chip>
+          <span className="truncate text-xs/[18px] font-medium text-sub">说话人与决策权</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px]/4 font-medium text-brand hover:bg-brand-soft"
+        >
+          修改
+        </button>
+      </Card>
+    )
   }
 
   return (
@@ -153,7 +189,7 @@ function SpeakerCard({ data, projectId, onDone }: { data: Recording; projectId: 
                 ariaLabel={`${s.code}说话人`}
                 value={value}
                 options={options}
-                disabled={assign.isPending}
+                disabled={saving}
                 onChange={(next) => setChanges((current) => ({ ...current, [s.id]: next }))}
                 className="min-w-0"
               />
@@ -162,9 +198,20 @@ function SpeakerCard({ data, projectId, onDone }: { data: Recording; projectId: 
           </div>
         )
       })}
-      <Button variant="primary" size="md" className="h-9" disabled={assign.isPending} onClick={() => void confirm()}>
-        {assign.isPending ? '保存中…' : '确认说话人'}
-      </Button>
+      {data.speakersConfirmed ? (
+        <div className="flex gap-2">
+          <Button size="md" className="h-9" disabled={saving} onClick={() => { setChanges({}); setEditing(false) }}>
+            取消
+          </Button>
+          <Button variant="primary" size="md" className="h-9 flex-1" disabled={saving} onClick={() => void confirm()}>
+            {saving ? '保存中…' : '保存修改'}
+          </Button>
+        </div>
+      ) : (
+        <Button variant="primary" size="md" className="h-9" disabled={saving} onClick={() => void confirm()}>
+          {saving ? '保存中…' : '确认说话人'}
+        </Button>
+      )}
       <p className="text-[10px]/[15px] text-mute">修正会更新转写和出处。预先整理的红线和人物判断不会重新生成。</p>
     </Card>
   )

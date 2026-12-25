@@ -45,6 +45,11 @@ export const useAssignSpeaker = (pid: string) =>
     }),
   )
 
+export const useConfirmSpeakers = (pid: string) =>
+  useWrite(() =>
+    request<{ speakersConfirmed: boolean }>('POST', `${project(pid)}/materials/recording/speakers/confirm`),
+  )
+
 /** 提问只改变对话，直接把回答接到缓存里，避免“等待中”和正式消息同时出现 */
 export function useSendMessage(pid: string) {
   const client = useQueryClient()
