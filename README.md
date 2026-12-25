@@ -19,13 +19,14 @@ uv run --project backend --locked python -m backend
 
 如果当前 Python 环境已安装后端依赖，可以直接运行 `python -m backend`。前端源码变更后重新运行 `pnpm --dir frontend build`。
 
+开发时可在启动命令末尾加 `--reload`，后端 Python 代码修改后会自动重启。
+
 ## 本地开发
 
 需要 Node.js 24、pnpm、Python 3.13 和 uv。分别打开两个终端，从仓库根目录运行：
 
 ```bash
-cd backend
-uv run uvicorn app.main:app --reload --port 8000
+uv run --project backend --locked python -m backend --reload
 ```
 
 ```bash
