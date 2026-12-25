@@ -41,6 +41,7 @@ logs/
 *.swp
 .DS_Store
 Thumbs.db
+*:Zone.Identifier
 
 # ---------- AI 工具本地配置 ----------
 .claude/settings.local.json
