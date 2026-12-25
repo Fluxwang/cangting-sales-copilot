@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useAssignSpeaker, useRecording } from '../../api/hooks'
 import { useOverlay } from '../../components/overlay'
+import { Select } from '../../components/Select'
 import { Button, Card, Chip, cx, PersonChip, Query, TagChip, Toggle } from '../../components/ui'
 import type { Recording } from '../../types/api'
 import { useHighlight } from './useHighlight'
@@ -28,6 +29,7 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
     return { code: speaker?.code ?? '?', name: option?.name ?? '未知', role: option?.role ?? null }
   }
   const target = segment.lines.find((l) => l.id === lineId)
+  const speakerSelectOptions = data.speakerOptions.map((o) => ({ value: o.id, label: o.label }))
 
   return (
     <>
@@ -55,17 +57,19 @@ function Content({ data, projectId }: { data: Recording; projectId: string }) {
         <div className="grid grid-cols-2 gap-2.5 @[720px]/main:grid-cols-3 @[1100px]/main:grid-cols-5">
           {data.speakers.map((s) => (
             <div key={s.id} className="space-y-1 rounded-lg bg-soft px-2.5 py-[7px]">
-              <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center justify-between gap-1.5">
                 <PersonChip role={speakerOf(s.id).role}>{s.code}</PersonChip>
-                <select
-                  aria-label={`${s.code}说话人`}
+                <Select
+                  ariaLabel={`${s.code}说话人`}
                   value={s.assignedId}
                   disabled={assign.isPending}
-                  onChange={(e) => assign.mutate({ speakerId: s.id, assignedId: e.target.value }, { onError: (err) => toast(err.message) })}
-                  className="min-w-0 rounded border border-line-strong bg-card px-1 py-0.5 text-[11px] font-medium"
-                >
-                  {data.speakerOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
+                  options={speakerSelectOptions}
+                  align="end"
+                  onChange={(assignedId) =>
+                    assign.mutate({ speakerId: s.id, assignedId }, { onError: (err) => toast(err.message) })
+                  }
+                  className="min-w-0"
+                />
               </div>
               <p className="truncate text-[10px] text-mute" title={s.evidence}>依据：{s.evidence}</p>
             </div>

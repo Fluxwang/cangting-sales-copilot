@@ -17,6 +17,7 @@ const PATHS = {
   pin: <><path d="M13.33 6.67C13.33 10 8 14.67 8 14.67S2.67 10 2.67 6.67a5.33 5.33 0 0 1 10.66 0z" /><circle cx="8" cy="6.67" r="1.87" /></>,
   copy: <><rect x="5.33" y="5.33" width="8.67" height="8.67" rx="1.33" /><path d="M10.67 5.33v-2A1.33 1.33 0 0 0 9.33 2h-6A1.33 1.33 0 0 0 2 3.33v6a1.33 1.33 0 0 0 1.33 1.34h2" /></>,
   sparkle: <path d="m8 2 1.4 4.13a1 1 0 0 0 .6.6L14 8l-4 1.27a1 1 0 0 0-.6.6L8 14l-1.4-4.13a1 1 0 0 0-.6-.6L2 8l4-1.27a1 1 0 0 0 .6-.6z" />,
+  chevronDown: <path d="m4 6 4 4 4-4" />,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS
