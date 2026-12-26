@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useProjects } from '../../api/hooks'
 import boardIcon from '../../assets/tab-board.svg'
 import assistantIcon from '../../assets/tab-assistant.svg'
+import { BrandMark } from '../../components/BrandMark'
 import { cx } from '../../components/ui'
 import { timeParts } from '../../lib/time'
 import { AssistantTab } from './AssistantTab'
@@ -24,7 +25,7 @@ export function MobileShell({ projectId, resumeBar }: { projectId: string; resum
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-card px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="size-[22px] shrink-0 rounded-[5px] bg-brand" />
+          <BrandMark className="size-[22px]" />
           {project && <h1 className="truncate rounded-md border border-line bg-canvas px-2 py-1 text-[13px]/[19px] font-bold">{project.name}</h1>}
         </div>
         {asOf && (
