@@ -231,7 +231,7 @@ function SourcePopover({ id, anchor, open, onClose, onLocate }: {
             <div className="animate-fade-in space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex min-w-0 items-center gap-1.5">
-                  {s.location && <Icon name={({ wechat: 'chat', recording: 'mic', memo: 'note', card: 'folder' } as const)[s.location.category]} />}
+                  {s.location && <Icon name={({ wechat: 'chat', recording: 'mic', memo: 'note', card: 'folder', product: 'file' } as const)[s.location.category]} />}
                   <b className="shrink-0">{s.title}</b>
                   <span className="truncate text-[11px] text-mute">{s.fileLabel}</span>
                 </p>
@@ -246,7 +246,7 @@ function SourcePopover({ id, anchor, open, onClose, onLocate }: {
               </div>
               <div className="rounded-md bg-brand-soft px-2.5 py-2">
                 <p className="mb-1 text-[11px] font-bold">
-                  <span className="mr-1.5 text-brand">[{s.time}]</span>
+                  {s.time && <span className="mr-1.5 text-brand">[{s.time}]</span>}
                   {s.speaker}
                   {s.flag && <span className="ml-1.5 text-[10px] font-normal text-mute">[{s.flag}]</span>}
                 </p>

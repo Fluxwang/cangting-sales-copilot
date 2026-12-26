@@ -121,6 +121,13 @@ def test_answer_text_citations_get_sources_even_when_not_listed(tmp_path):
         assert [s['id'] for s in reply['sources']] == ['wx-1352', 'wx-1349']
 
 
+def test_product_note_reaches_the_model_and_can_be_cited(tmp_path):
+    model = FakeModel({'answer': '标准包含可见光相机。[product-2]', 'sourceIds': ['product-2']})
+    with client(tmp_path, model) as app:
+        reply = app.post(MESSAGES, json={'text': '标准包里有什么？'}).json()['messages'][1]
+        assert reply['sources'] == [{'id': 'product-2', 'label': '↗ 产品说明'}]
+
+
 def test_answers_filter_citations_and_share_persistent_thread(tmp_path):
     model = FakeModel(
         {'answer': '6.8 万按两桥估算且未含差旅，现只算单桥和差旅。', 'sourceIds': ['card-estimate', 'rec1-0312', 'memo-6', 'made-up']},

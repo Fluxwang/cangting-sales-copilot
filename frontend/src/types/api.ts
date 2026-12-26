@@ -188,7 +188,7 @@ export interface PeopleBoard {
 
 // ---------- 项目资料 ----------
 
-export type MaterialCategory = 'recording' | 'wechat' | 'memo' | 'card'
+export type MaterialCategory = 'recording' | 'wechat' | 'memo' | 'card' | 'product'
 
 export interface MaterialSummary {
   category: MaterialCategory
@@ -252,6 +252,7 @@ export interface WechatLog {
   messages: ChatLine[]
 }
 
+/** 手机便签和产品说明共用：标题加逐条文字 */
 export interface Memo {
   title: string
   originalUrl: string | null

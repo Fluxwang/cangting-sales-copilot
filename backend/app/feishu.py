@@ -33,7 +33,7 @@ ROUTE_WORDS = {
 }
 LEVELS = {'block': '拦截', 'reminder': '提醒', 'confirm': '待人工确认'}
 BASES = {'red_line': '红线', 'commitment': '林可的承诺', 'inference': '推断', 'keyword': '关键词'}
-ID = r'(?:wx|memo|card|rec\d+)-[\w-]+'
+ID = r'(?:wx|memo|card|product|rec\d+)-[\w-]+'
 CITATION = re.compile(rf'[\[【]\s*{ID}(?:\s*[,，、;；]\s*{ID})*\s*[\]】]')
 
 
@@ -136,7 +136,8 @@ class Bot:
         lines = []
         for line_id, index in numbers.items():
             source = self.materials.source(line_id, assignments)
-            lines.append(f"[{index}] {source['speaker']} {source['time']}：{source['quote']}")
+            speaker = f"{source['speaker']} {source['time']}".rstrip()
+            lines.append(f"[{index}] {speaker}：{source['quote']}")
         return lines
 
     def render(self, visitor_id: str, answer: dict) -> Reply:

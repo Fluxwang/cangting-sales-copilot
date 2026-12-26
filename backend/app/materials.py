@@ -13,7 +13,7 @@ class Materials:
         for segment in self.data['recording']['segments']:
             for row in segment['lines']:
                 self.add_location(row['id'], 'recording', segment['id'])
-        for category, key in [('wechat', 'messages'), ('memo', 'items'), ('card', 'fields'), ('card', 'records')]:
+        for category, key in [('wechat', 'messages'), ('memo', 'items'), ('card', 'fields'), ('card', 'records'), ('product', 'items')]:
             for row in self.data[category][key]:
                 self.add_location(row['id'], category)
 
@@ -52,6 +52,10 @@ class Materials:
         if category == 'memo':
             row = next(row for row in material['items'] if row['id'] == line_id)
             return dict(result, fileLabel=material['title'], time='12/18 11:58', speaker='林可', quote=row['text'])
+        if category == 'product':
+            # 产品说明没有注明日期
+            row = next(row for row in material['items'] if row['id'] == line_id)
+            return dict(result, fileLabel=material['title'], time='', speaker='沧汀内部', quote=row['text'])
         row = next(row for row in material['fields'] + material['records'] if row['id'] == line_id)
         return dict(result, fileLabel=material['title'], time=material['savedAt'], speaker=material['owner'],
                     quote=row.get('text', row.get('value')))
@@ -61,6 +65,6 @@ class Materials:
         category = source['location']['category']
         label = {
             'recording': f"片段 {source['location'].get('segmentId', '')[-1:]}",
-            'wechat': '微信', 'memo': '便签', 'card': '项目卡',
+            'wechat': '微信', 'memo': '便签', 'card': '项目卡', 'product': '产品说明',
         }[category]
-        return {'id': line_id, 'label': f"↗ {label} {source['time']}"}
+        return {'id': line_id, 'label': f"↗ {label} {source['time']}".rstrip()}

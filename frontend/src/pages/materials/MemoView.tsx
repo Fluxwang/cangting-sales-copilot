@@ -1,11 +1,19 @@
 import { useParams } from 'react-router'
-import { useMemoNote } from '../../api/hooks'
+import { useMemoNote, useProductNote } from '../../api/hooks'
 import { Button, Card, cx, Query } from '../../components/ui'
 import { useHighlight } from './useHighlight'
 
 export function MemoView() {
   const { projectId = '' } = useParams()
-  const query = useMemoNote(projectId)
+  return <Notes query={useMemoNote(projectId)} />
+}
+
+export function ProductView() {
+  const { projectId = '' } = useParams()
+  return <Notes query={useProductNote(projectId)} />
+}
+
+function Notes({ query }: { query: ReturnType<typeof useMemoNote> }) {
   const { lineId, scrollRef } = useHighlight()
 
   return (

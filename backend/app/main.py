@@ -138,7 +138,7 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     @api.get('/projects')
     def projects() -> list[Project]:
         return [Project(
-            id=PROJECT_ID, name='北洄河桥梁巡查', peopleCount=3, materialCount=4,
+            id=PROJECT_ID, name='北洄河桥梁巡查', peopleCount=3, materialCount=len(materials.data),
             materialsAsOf=MATERIALS_AS_OF,
         )]
 

@@ -3,7 +3,7 @@ import type { SourceRef } from '../types/api'
 import { useOverlay } from './overlay'
 import { cx } from './ui'
 
-const ID = String.raw`(?:wx|memo|card|rec\d+)-[\w-]+`
+const ID = String.raw`(?:wx|memo|card|product|rec\d+)-[\w-]+`
 /** 正文里的 **加粗** 和 [wx-1349]，后者也可能写成【】或一个括号里放多个编号 */
 const TOKEN = new RegExp(String.raw`(\*\*[^*\n]+\*\*|[\[【]\s*${ID}(?:\s*[,，、;；]\s*${ID})*\s*[\]】])`)
 /** 行首的列点符号；捕获组是序号。点号后面不能接数字，避免把“6.8 万”当成序号 */

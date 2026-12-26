@@ -17,6 +17,7 @@ export const useMaterials = (pid: string) => useGet<T.MaterialSummary[]>(`${proj
 export const useRecording = (pid: string) => useGet<T.Recording>(`${project(pid)}/materials/recording`)
 export const useWechat = (pid: string) => useGet<T.WechatLog>(`${project(pid)}/materials/wechat`)
 export const useMemoNote = (pid: string) => useGet<T.Memo>(`${project(pid)}/materials/memo`)
+export const useProductNote = (pid: string) => useGet<T.Memo>(`${project(pid)}/materials/product`)
 export const useProjectCard = (pid: string) => useGet<T.ProjectCard>(`${project(pid)}/materials/card`)
 export const useSource = (id: string) => useGet<T.SourceDetail>(`/sources/${encodeURIComponent(id)}`)
 export const useDraft = (id: string) => useGet<T.Draft>(`/drafts/${encodeURIComponent(id)}`)

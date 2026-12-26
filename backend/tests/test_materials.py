@@ -11,7 +11,7 @@ def test_complete_materials_and_sources(tmp_path):
     with TestClient(create_app(settings)) as client:
         categories = client.get(f'{PROJECT}/materials').json()
         assert [category['category'] for category in categories] == [
-            'recording', 'wechat', 'memo', 'card',
+            'recording', 'wechat', 'memo', 'card', 'product',
         ]
         recording = client.get(f'{PROJECT}/materials/recording').json()
         assert [len(segment['lines']) for segment in recording['segments']] == [20, 14]
@@ -23,12 +23,17 @@ def test_complete_materials_and_sources(tmp_path):
         card = client.get(f'{PROJECT}/materials/card').json()
         assert next(field for field in card['fields'] if field['label'] == '预估金额')['value'] == '6.8 万元'
 
+        product = client.get(f'{PROJECT}/materials/product').json()
+        assert len(product['items']) == 5
+
         rows = [
             (row, 'recording', segment['id'])
             for segment in recording['segments'] for row in segment['lines']
         ] + [(row, 'wechat', None) for row in wechat['messages']] + [
             (row, 'memo', None) for row in memo['items']
-        ] + [(row, 'card', None) for row in card['fields'] + card['records']]
+        ] + [(row, 'card', None) for row in card['fields'] + card['records']] + [
+            (row, 'product', None) for row in product['items']
+        ]
         assert len({row['id'] for row, _, _ in rows}) == len(rows)
         for row, category, segment in rows:
             response = client.get(f"/api/sources/{row['id']}")
