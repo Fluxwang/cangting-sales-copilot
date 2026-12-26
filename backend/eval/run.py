@@ -9,6 +9,7 @@ from time import perf_counter
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.model import build_client
 from app.settings import Settings
 
 MODELS = ('openai/gpt-6.2-sol', 'anthropic/claude-sonnet-5.6', 'anthropic/claude-haiku-5.5')
@@ -58,8 +59,10 @@ def main():
     if args.runs <= 0:
         parser.error('--runs 需要为正数')
     settings = Settings()
-    if not settings.llm_api_key or not settings.llm_api_key.get_secret_value():
-        parser.error('需要在环境或 仓库根目录的 .env 中配置 LLM_API_KEY')
+    # deepseek-flash 走 DeepSeek 官方接口，其余走 LLM_*
+    providers = {model: 'deepseek' if model == settings.deepseek_model else 'gpt' for model in args.models}
+    if any(build_client(settings.model_copy(update={'llm_provider': p})) is None for p in providers.values()):
+        parser.error('需要在环境或仓库根目录的 .env 中配置所选模型的 LLM_API_KEY 或 DEEPSEEK_API_KEY')
     cases = json.loads(Path(__file__).with_name('cases.json').read_text(encoding='utf-8'))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report: dict = {'startedAt': datetime.now(timezone.utc).isoformat(), 'cases': cases, 'models': []}
@@ -67,6 +70,7 @@ def main():
         for index, model in enumerate(args.models):
             choices = settings.model_copy(update={
                 'llm_model': model,
+                'llm_provider': providers[model],
                 'database_path': Path(temp) / f'model-{index}.sqlite3',
                 'site_calls_per_day': len(cases) * args.runs * 2,
             })

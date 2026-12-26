@@ -23,6 +23,7 @@ REMINDERS = (
     Rule('direct', '直接联系袁工可能越过贺旭', ('rec2-0058',), 'inference'),
     Rule('brand', '「汐眼」等名称可能让袁工认出品牌', ('wx-1349',), 'inference'),
     Rule('old_price', '6.8 万是两座桥的旧口头估算，未含差旅', ('card-estimate', 'rec1-0312', 'rec1-0046'), 'inference'),
+    Rule('jump', '点照片或目录直接跳到视频秒数还没经研发确认', ('memo-3', 'rec2-0038'), 'inference'),
 )
 
 

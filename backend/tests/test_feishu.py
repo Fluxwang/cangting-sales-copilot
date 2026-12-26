@@ -8,7 +8,7 @@ class FakeModel:
 
 
 def make_bot(tmp_path, model=None):
-    bot = Bot(Settings(database_path=tmp_path / 'db.sqlite3', llm_api_key=None, _env_file=None))
+    bot = Bot(Settings(database_path=tmp_path / 'db.sqlite3', llm_api_key=None, deepseek_api_key=None, _env_file=None))
     bot.assistant.calls.client = model
     return bot
 

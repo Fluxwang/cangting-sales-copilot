@@ -87,7 +87,7 @@ class Reviewer:
         applicable = {} if route == 'to_hexu' else {rule.id: rule for rule in RULES}
         routing_reminder = None
         for reminder in REMINDERS:
-            if reminder.id == 'old_price' or (route != 'to_hexu' and reminder.id in ('sample', 'brand')):
+            if reminder.id in ('old_price', 'jump') or (route != 'to_hexu' and reminder.id in ('sample', 'brand')):
                 applicable[reminder.id] = reminder
             if route == 'direct_yuan' and reminder.id == 'direct':
                 opening = re.match(r'[^。！？\n]+[。！？]?', text.lstrip())

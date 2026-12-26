@@ -24,7 +24,7 @@ class FakeModel:
 
 
 def client(tmp_path, model=None, **limits):
-    settings = Settings(database_path=tmp_path / 'demo.sqlite3', llm_api_key=None, **limits)
+    settings = Settings(database_path=tmp_path / 'demo.sqlite3', llm_api_key=None, deepseek_api_key=None, **limits)
     return TestClient(create_app(settings, model))
 
 
@@ -190,3 +190,14 @@ def test_yuan_draft_requires_completed_semantic_check(tmp_path):
         assert response.status_code == 503
         assert '语义检查未完成' in response.json()['detail']
         assert 'text' not in response.json()
+
+
+def test_unconfirmed_jump_is_a_reminder_for_every_reader(tmp_path):
+    text = '点照片就能跳到视频那几秒。'
+    model = FakeModel({'issues': [issue('jump', text)]}, {'issues': [issue('jump', text)]})
+    with client(tmp_path, model) as app:
+        for route in ('to_hexu', 'via_hexu'):
+            result = app.post(CHECK, json={'route': route, 'text': text}).json()
+            assert result['status'] == 'complete'
+            assert [(x['ruleId'], x['level']) for x in result['issues']] == [('jump', 'reminder')]
+            assert result['issues'][0]['sources'][0]['id'] == 'memo-3'

@@ -19,6 +19,10 @@ class ModelUnavailable(Exception):
     pass
 
 
+class InvalidOutput(ModelUnavailable):
+    """模型答完了，但内容不是要求的 JSON。"""
+
+
 class ChatCompletions:
     """OpenAI 兼容接口。服务商需要支持 json_schema 结构化输出。"""
 
@@ -34,6 +38,11 @@ class ChatCompletions:
         self.timeout = timeout
 
     def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any]) -> object:
+        return self.request(system, data, {
+            'type': 'json_schema', 'json_schema': {'name': task, 'strict': True, 'schema': schema},
+        })
+
+    def request(self, system: str, data: dict[str, Any], response_format: dict[str, Any]) -> object:
         try:
             response = httpx.post(
                 self.url,
@@ -45,9 +54,7 @@ class ChatCompletions:
                         {'role': 'system', 'content': system},
                         {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)},
                     ],
-                    'response_format': {
-                        'type': 'json_schema', 'json_schema': {'name': task, 'strict': True, 'schema': schema},
-                    },
+                    'response_format': response_format,
                     **self.options,
                 },
             )
@@ -55,19 +62,52 @@ class ChatCompletions:
             choice = response.json()['choices'][0]
             if choice['finish_reason'] != 'stop':
                 raise ModelUnavailable('模型回复未完整结束')
-            return json.loads(choice['message']['content'])
+            content = choice['message']['content']
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
             raise ModelUnavailable('暂时无法获得模型回复') from error
+        try:
+            return json.loads(content)
+        except (ValueError, TypeError) as error:
+            raise InvalidOutput('模型回复不是有效的 JSON') from error
+
+
+class DeepSeek(ChatCompletions):
+    """DeepSeek 官方接口只保证输出 JSON，字段要求写进提示词，格式不对时重试一次。"""
+
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float):
+        super().__init__(base_url, api_key, model, timeout)
+        # 关闭思考会漏拦“22 号我们机器就过来”这类改述，所以保留低强度思考；思考也占用输出长度
+        self.options = {'reasoning_effort': 'low', 'max_tokens': 8000}
+
+    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any]) -> object:
+        system = (f'{system}\n\n只输出一个 JSON 对象，不要输出其他文字，必须符合这个 JSON Schema：\n'
+                  f'{json.dumps(schema, ensure_ascii=False)}')
+        for last in (False, True):
+            try:
+                result = self.request(system, data, {'type': 'json_object'})
+                if not isinstance(result, dict) or not set(schema.get('required', [])) <= result.keys():
+                    raise InvalidOutput('模型回复缺少字段')
+                return result
+            except InvalidOutput:
+                if last:
+                    raise
+
+
+def build_client(settings: Settings) -> ModelClient | None:
+    if settings.llm_provider == 'deepseek':
+        kind, url, key, model = (
+            DeepSeek, settings.deepseek_base_url, settings.deepseek_api_key, settings.deepseek_model)
+    else:
+        kind, url, key, model = ChatCompletions, settings.llm_base_url, settings.llm_api_key, settings.llm_model
+    secret = key.get_secret_value() if key else ''
+    return kind(url, secret, model, settings.llm_timeout) if secret else None
 
 
 class ModelCalls:
     def __init__(self, store: Store, settings: Settings, client: ModelClient | None):
         self.store = store
         self.settings = settings
-        key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ''
-        self.client = client if client is not None else (
-            ChatCompletions(settings.llm_base_url, key, settings.llm_model, settings.llm_timeout) if key else None
-        )
+        self.client = client if client is not None else build_client(settings)
 
     def complete(self, visitor_id: str, task: str, system: str, data: dict[str, Any], output: type[OUTPUT]) -> OUTPUT:
         if self.client is None:
