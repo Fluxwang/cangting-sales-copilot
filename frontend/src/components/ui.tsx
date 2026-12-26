@@ -116,15 +116,20 @@ export function PageContainer({ className, children }: {
   )
 }
 
-/** 统一处理加载与错误态 */
+/** 统一处理加载与错误态。重试时错误会先清掉，回到加载中 */
 export function Query<D>({ query, children }: {
-  query: { data: D | undefined; error: Error | null }
+  query: { data: D | undefined; error: Error | null; refetch: () => unknown }
   children: (data: D) => ReactNode
 }) {
   if (query.data !== undefined) return children(query.data)
   return (
     <div className="animate-fade-in p-6 text-center text-mute" role={query.error ? 'alert' : 'status'}>
-      {query.error ? query.error.message : (
+      {query.error ? (
+        <>
+          <p className="mb-2.5">{query.error.message}</p>
+          <Button onClick={() => query.refetch()}>重试</Button>
+        </>
+      ) : (
         <span className="inline-flex items-center gap-2">
           <Spinner className="size-3.5 text-brand" />
           加载中…
