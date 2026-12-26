@@ -5,6 +5,7 @@ import { usePresence, useRetainedValue } from '../lib/motion'
 import type { CheckIssue, CheckResult, Draft, OutboundRoute, SourceRef } from '../types/api'
 import { Icon } from './icons'
 import { Field, Modal, Notice } from './Modal'
+import { Select } from './Select'
 import { Button, Chip, cx, Query, Spinner, TagChip } from './ui'
 
 type Editor = { id: string } | { route: OutboundRoute; content: string }
@@ -14,6 +15,7 @@ const ROUTES = [
   ['via_hexu', '经贺旭转给袁工'],
   ['direct_yuan', '直接发给袁工'],
 ] as const satisfies readonly (readonly [OutboundRoute, string])[]
+const ROUTE_OPTIONS = ROUTES.map(([value, label]) => ({ value, label }))
 
 /** 试一试把关：取自后端评测用例 backend/eval/cases.json */
 const EXAMPLES: { label: string; route: OutboundRoute; content: string }[] = [
@@ -490,12 +492,17 @@ function DraftForm({ draft, open, hidden, onClose }: { draft: Draft; open: boole
       {route && (
         <form className="flex shrink-0 flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); runGeneration() }}>
           <Field label="去向" className="w-[156px]">
-            <select value={route} className={cx(control, 'h-8')} onChange={(e) => {
-              version.current += 1
-              setRoute(e.target.value as OutboundRoute)
-            }}>
-              {ROUTES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <Select
+              size="md"
+              ariaLabel="去向"
+              value={route}
+              options={ROUTE_OPTIONS}
+              onChange={(next) => {
+                version.current += 1
+                setRoute(next)
+              }}
+              className="w-full"
+            />
           </Field>
           <Field label="沟通目的" className="min-w-[180px] flex-1">
             <input className={cx(control, 'h-8')} value={purpose} onChange={(e) => {
