@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useProjects } from '../../api/hooks'
 import boardIcon from '../../assets/tab-board.svg'
 import assistantIcon from '../../assets/tab-assistant.svg'
@@ -18,15 +18,7 @@ type TabId = (typeof TABS)[number][0]
 export function MobileShell({ projectId, resumeBar }: { projectId: string; resumeBar: ReactNode }) {
   const project = useProjects().data?.find((p) => p.id === projectId)
   const [tab, setTab] = useState<TabId>('board')
-  const [restOpen, setRestOpen] = useState(false)
-  const board = useRef<HTMLElement>(null)
   const asOf = project && timeParts(project.materialsAsOf)
-
-  const showRestTodos = () => {
-    setRestOpen(true)
-    setTab('board')
-    requestAnimationFrame(() => board.current?.scrollTo({ top: 0 }))
-  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -42,14 +34,13 @@ export function MobileShell({ projectId, resumeBar }: { projectId: string; resum
         )}
       </header>
 
-      <main ref={board} className={cx('min-h-0 flex-1 overflow-y-auto', tab === 'board' ? 'animate-tab-in' : 'hidden')}>
-        <BoardTab projectId={projectId} restOpen={restOpen} onToggleRest={() => setRestOpen((v) => !v)} />
+      <main className={cx('min-h-0 flex-1 overflow-y-auto', tab === 'board' ? 'animate-tab-in' : 'hidden')}>
+        <BoardTab projectId={projectId} />
       </main>
       <AssistantTab
         projectId={projectId}
         active={tab === 'assistant'}
         onShowBoard={() => setTab('board')}
-        onShowRestTodos={showRestTodos}
       />
 
       {resumeBar}
