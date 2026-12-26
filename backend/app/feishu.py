@@ -11,6 +11,7 @@ from typing import NamedTuple
 from fastapi import HTTPException
 
 from .assistant import DraftRequest, Question
+from .images import read_image
 from .main import create_app
 from .review import CheckRequest
 from .settings import Settings
@@ -22,8 +23,9 @@ USAGE = '''把关和起草要写明去向，三选一：经贺旭（贺旭转给
 把关 经贺旭：要发的正文
 起草 给贺旭：这次要沟通什么'''
 HELP = f'''直接发文字提问，例如“和袁工沟通有哪些红线？”“还有哪些待办？”。
+也可以发一张图片，例如微信截图，再接着提问。
 {USAGE}
-发“{CLEAR}”重新开始。目前不支持文件、图片和语音。'''
+发“{CLEAR}”重新开始。目前不支持文件和语音。'''
 COMMAND = re.compile(r'(把关|起草)(?=$|\s|[:：]|经贺旭|给袁工|给贺旭)(.*)', re.DOTALL)
 ARGUMENTS = re.compile(r'\s*(经贺旭|给袁工|给贺旭)\s*[:：](.*)', re.DOTALL)
 ROUTE_WORDS = {
@@ -74,19 +76,21 @@ class Bot:
         self.materials = state.materials
         self.store.initialize()
 
-    def reply(self, open_id: str, text: str) -> Reply:
-        if not text:
+    def reply(self, open_id: str, text: str, image: bytes | None = None) -> Reply:
+        if not text and image is None:
             return Reply(HELP)
         visitor_id = f'feishu:{open_id}'
         self.store.ensure_visitor(visitor_id)
         if text == CLEAR:
             self.store.clear_thread(visitor_id)
             return Reply('对话已清空')
-        command = COMMAND.fullmatch(text)
+        command = COMMAND.fullmatch(text) if image is None else None
         try:
             if command:
                 return self.outbound(visitor_id, *command.groups())
-            answer = self.assistant.ask(visitor_id, Question(text=text))['messages'][-1]
+            answer = self.assistant.ask(visitor_id, Question(
+                text=text, image=read_image(image).data_url() if image is not None else None,
+            ))['messages'][-1]
         except HTTPException as error:
             return Reply(str(error.detail))
         except Exception:
@@ -156,10 +160,27 @@ class Bot:
         return Reply(body, self.quotes(visitor_id, numbers))
 
 
+def parse_message(message_type: str, content: str) -> tuple[str, str | None]:
+    """取出文字和第一张图片的 image_key；图文混排是富文本消息。"""
+    data = json.loads(content)
+    if message_type == 'image':
+        return '', data['image_key']
+    if message_type == 'text':
+        # 群里 @机器人 时正文带占位符
+        return re.sub(r'@_user_\d+', '', data['text']).strip(), None
+    if message_type == 'post':
+        rows = data.get('content', [])
+        lines = [''.join(item.get('text', '') for item in row if item['tag'] in ('text', 'a')) for row in rows]
+        images = [item['image_key'] for row in rows for item in row if item['tag'] == 'img']
+        text = '\n'.join(filter(None, [data.get('title', ''), *lines]))
+        return text.strip(), images[0] if images else None
+    return '', None
+
+
 def main():
     import lark_oapi as lark
     from lark_oapi.api.im.v1 import (
-        CreateMessageReactionRequest, CreateMessageReactionRequestBody, Emoji,
+        CreateMessageReactionRequest, CreateMessageReactionRequestBody, Emoji, GetMessageResourceRequest,
         ReplyMessageRequest, ReplyMessageRequestBody,
     )
 
@@ -206,13 +227,22 @@ def main():
         except Exception:
             log.exception('添加表情失败')
 
+    def download(message_id: str, image_key: str) -> bytes | None:
+        request = GetMessageResourceRequest.builder().message_id(message_id).file_key(image_key).type('image').build()
+        response = client.im.v1.message_resource.get(request)
+        if not response.success():
+            log.error('下载图片失败：%s %s', response.code, response.msg)
+            return None
+        return response.file.read()
+
     def handle(message_id: str, open_id: str, message_type: str, content: str):
         try:
-            text = ''
-            if message_type == 'text':
-                # 群里 @机器人 时正文带占位符
-                text = re.sub(r'@_user_\d+', '', json.loads(content)['text']).strip()
-            send_reply(message_id, bot.reply(open_id, text))
+            text, image_key = parse_message(message_type, content)
+            image = download(message_id, image_key) if image_key else None
+            if image_key and image is None:
+                send_reply(message_id, Reply('图片下载失败，请重试或改用文字描述'))
+                return
+            send_reply(message_id, bot.reply(open_id, text, image))
         except Exception:
             log.exception('处理飞书消息失败')
 

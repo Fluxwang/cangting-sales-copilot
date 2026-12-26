@@ -276,6 +276,18 @@ export interface AssistantMessage {
   role: 'user' | 'assistant'
   text: string
   sources: SourceRef[]
+  /** 提问附带的图片，用于 GET /assistant/images/{id} */
+  imageId?: string
+  /** 回答参考了上传的图片。图片不在原始资料里，没有原话编号 */
+  usesImage?: boolean
+  /** 模型从图片里识别出的内容，供核对 */
+  imageText?: string
+}
+
+export interface AskInput {
+  text: string
+  /** data URL */
+  image?: string
 }
 
 export interface AssistantThread {

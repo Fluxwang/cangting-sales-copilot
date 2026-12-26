@@ -247,6 +247,13 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
         _, messages = store.thread(visitor_id)
         return {'messages': messages}
 
+    @api.get('/assistant/images/{image_id}')
+    def image(image_id: str, visitor_id: str = Depends(visitor)):
+        found = store.image(visitor_id, image_id)
+        if found is None:
+            raise HTTPException(404, '图片不存在')
+        return Response(found.data, media_type=found.mime, headers={'X-Content-Type-Options': 'nosniff'})
+
     @api.delete('/projects/{project_id}/assistant/thread')
     def clear_thread(project_id: str, visitor_id: str = Depends(visitor)):
         require_project(project_id)

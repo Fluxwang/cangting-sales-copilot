@@ -55,8 +55,8 @@ export const useConfirmSpeakers = (pid: string) =>
 export function useSendMessage(pid: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (text: string) =>
-      request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, { text }),
+    mutationFn: (question: T.AskInput) =>
+      request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, question),
     onSuccess: ({ messages }) => client.setQueryData<T.AssistantThread>(
       [`${project(pid)}/assistant/thread`],
       (thread) => thread && { messages: [...thread.messages, ...messages] },

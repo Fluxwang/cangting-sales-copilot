@@ -8,3 +8,4 @@ def _load(name: str) -> str:
 REVIEW = _load('review')
 DRAFT = _load('draft')
 ANSWER = _load('answer')
+IMAGE = _load('image')

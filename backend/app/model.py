@@ -12,7 +12,9 @@ OUTPUT = TypeVar('OUTPUT', bound=BaseModel)
 
 
 class ModelClient(Protocol):
-    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any]) -> object: ...
+    # image 是 data URL，只有问题附图时才传
+    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any],
+                 image: str | None = None) -> object: ...
 
 
 class ModelUnavailable(Exception):
@@ -37,12 +39,18 @@ class ChatCompletions:
         self.model = model
         self.timeout = timeout
 
-    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any]) -> object:
+    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any],
+                 image: str | None = None) -> object:
         return self.request(system, data, {
             'type': 'json_schema', 'json_schema': {'name': task, 'strict': True, 'schema': schema},
-        })
+        }, image)
 
-    def request(self, system: str, data: dict[str, Any], response_format: dict[str, Any]) -> object:
+    def request(self, system: str, data: dict[str, Any], response_format: dict[str, Any],
+                image: str | None = None) -> object:
+        text = json.dumps(data, ensure_ascii=False)
+        content: Any = text if image is None else [
+            {'type': 'text', 'text': text}, {'type': 'image_url', 'image_url': {'url': image}},
+        ]
         try:
             response = httpx.post(
                 self.url,
@@ -52,7 +60,7 @@ class ChatCompletions:
                     'model': self.model,
                     'messages': [
                         {'role': 'system', 'content': system},
-                        {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)},
+                        {'role': 'user', 'content': content},
                     ],
                     'response_format': response_format,
                     **self.options,
@@ -62,11 +70,11 @@ class ChatCompletions:
             choice = response.json()['choices'][0]
             if choice['finish_reason'] != 'stop':
                 raise ModelUnavailable('模型回复未完整结束')
-            content = choice['message']['content']
+            answer = choice['message']['content']
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
             raise ModelUnavailable('暂时无法获得模型回复') from error
         try:
-            return json.loads(content)
+            return json.loads(answer)
         except (ValueError, TypeError) as error:
             raise InvalidOutput('模型回复不是有效的 JSON') from error
 
@@ -79,12 +87,13 @@ class DeepSeek(ChatCompletions):
         # 关闭思考会漏拦“22 号我们机器就过来”这类改述，所以保留低强度思考；思考也占用输出长度
         self.options = {'reasoning_effort': 'low', 'max_tokens': 8000}
 
-    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any]) -> object:
+    def complete(self, task: str, system: str, data: dict[str, Any], schema: dict[str, Any],
+                 image: str | None = None) -> object:
         system = (f'{system}\n\n只输出一个 JSON 对象，不要输出其他文字，必须符合这个 JSON Schema：\n'
                   f'{json.dumps(schema, ensure_ascii=False)}')
         for last in (False, True):
             try:
-                result = self.request(system, data, {'type': 'json_object'})
+                result = self.request(system, data, {'type': 'json_object'}, image)
                 if not isinstance(result, dict) or not set(schema.get('required', [])) <= result.keys():
                     raise InvalidOutput('模型回复缺少字段')
                 return result
@@ -109,11 +118,13 @@ class ModelCalls:
         self.settings = settings
         self.client = client if client is not None else build_client(settings)
 
-    def complete(self, visitor_id: str, task: str, system: str, data: dict[str, Any], output: type[OUTPUT]) -> OUTPUT:
+    def complete(self, visitor_id: str, task: str, system: str, data: dict[str, Any], output: type[OUTPUT],
+                 image: str | None = None) -> OUTPUT:
         if self.client is None:
             raise HTTPException(503, 'AI 模型尚未配置')
         self.store.reserve_call(visitor_id, self.settings.visitor_calls_per_minute, self.settings.site_calls_per_day)
         try:
-            return output.model_validate(self.client.complete(task, system, data, output.model_json_schema()))
+            extra = {'image': image} if image else {}
+            return output.model_validate(self.client.complete(task, system, data, output.model_json_schema(), **extra))
         except (ModelUnavailable, TimeoutError, httpx.HTTPError) as error:
             raise HTTPException(503, 'AI 模型暂时无法完成请求，请稍后再试') from error

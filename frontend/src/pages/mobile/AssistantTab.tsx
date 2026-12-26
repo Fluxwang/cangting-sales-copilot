@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAssignSpeaker, useConfirmSpeakers, useProjects, useRecording, useSendMessage, useThread } from '../../api/hooks'
 import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
+import { ImageButton, ImagePreview } from '../../components/ImageAttach'
 import { PendingReply } from '../../components/PendingReply'
 import { Select } from '../../components/Select'
 import { ClearThread } from '../../components/ClearThread'
@@ -9,6 +10,7 @@ import { Shortcuts } from '../../components/Shortcuts'
 import { ThreadMessages } from '../../components/ThreadMessages'
 import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
 import { timeParts } from '../../lib/time'
+import { useImageAttachment } from '../../lib/useImageAttachment'
 import { useThreadScroll } from '../../lib/useThreadScroll'
 import type { PersonRole, Recording } from '../../types/api'
 
@@ -22,17 +24,24 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
   const recording = useRecording(projectId)
   const send = useSendMessage(projectId)
   const [text, setText] = useState('')
+  const attachment = useImageAttachment()
   const { listRef, scrollTargetRef } = useThreadScroll(active, thread.data?.messages, send.isPending)
   const canAsk = thread.data !== undefined && !send.isPending
   const asOf = project && timeParts(project.materialsAsOf)
 
   const submit = (value: string, fromInput = false) => {
-    if (!value.trim() || !canAsk) return
+    const image = fromInput ? attachment.image : undefined
+    if ((!value.trim() && !image) || !canAsk) return
     // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
-    if (fromInput) setText('')
-    send.mutate(value.trim(), {
+    if (fromInput) {
+      setText('')
+      attachment.set()
+    }
+    send.mutate({ text: value.trim(), image }, {
       onError: () => {
-        if (fromInput) setText((current) => current || value)
+        if (!fromInput) return
+        setText((current) => current || value)
+        attachment.restore(image)
       },
     })
   }
@@ -76,10 +85,14 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
 
       <footer className="shrink-0 border-t border-line bg-card px-3 py-2">
         {send.error && <p role="alert" className="mx-auto mb-1.5 max-w-[560px] text-danger">{send.error.message}</p>}
+        <div className="mx-auto max-w-[560px]">
+          <ImagePreview attachment={attachment} className="mt-1 mb-2" />
+        </div>
         <form
           className="mx-auto flex max-w-[560px] items-center gap-2"
           onSubmit={(e) => { e.preventDefault(); submit(text, true) }}
         >
+          <ImageButton attachment={attachment} disabled={send.isPending} className="-mr-1" />
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -88,7 +101,7 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
             enterKeyHint="send"
             className="h-8 min-w-0 flex-1 rounded-2xl border border-transparent bg-fill px-3 pb-0.5 text-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-mute focus:border-brand focus:ring-2 focus:ring-brand-soft"
           />
-          <Button type="submit" variant="primary" size="md" className="h-8" disabled={!canAsk || !text.trim()}>发送</Button>
+          <Button type="submit" variant="primary" size="md" className="h-8" disabled={!canAsk || (!text.trim() && !attachment.image)}>发送</Button>
         </form>
       </footer>
     </div>

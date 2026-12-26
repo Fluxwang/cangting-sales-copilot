@@ -9,6 +9,8 @@ export class ApiError extends Error {
   }
 }
 
+export const imageUrl = (id: string) => `${BASE_URL}/assistant/images/${encodeURIComponent(id)}`
+
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {

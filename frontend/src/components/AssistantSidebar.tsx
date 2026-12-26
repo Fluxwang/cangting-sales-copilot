@@ -1,9 +1,11 @@
 import { useEffect, useState, type Ref } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
 import sparkleIcon from '../assets/sparkle-chrome.svg'
+import { useImageAttachment } from '../lib/useImageAttachment'
 import { useThreadScroll } from '../lib/useThreadScroll'
 import { AssistantToggle } from './AssistantToggle'
 import { useOverlay } from './overlay'
+import { ImageButton, ImagePreview } from './ImageAttach'
 import { PendingReply } from './PendingReply'
 import { ClearThread } from './ClearThread'
 import { Shortcuts } from './Shortcuts'
@@ -21,6 +23,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
   const send = useSendMessage(projectId)
   const { hasActiveModal } = useOverlay()
   const [text, setText] = useState('')
+  const attachment = useImageAttachment()
   const { listRef, scrollTargetRef } = useThreadScroll(open, thread.data?.messages, send.isPending)
   const canAsk = thread.data !== undefined && !send.isPending
 
@@ -34,12 +37,18 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
   }, [docked, open, hasActiveModal, onCollapse])
 
   const submit = (value: string, fromInput = false) => {
-    if (!value.trim() || !canAsk) return
+    const image = fromInput ? attachment.image : undefined
+    if ((!value.trim() && !image) || !canAsk) return
     // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
-    if (fromInput) setText('')
-    send.mutate(value.trim(), {
+    if (fromInput) {
+      setText('')
+      attachment.set()
+    }
+    send.mutate({ text: value.trim(), image }, {
       onError: () => {
-        if (fromInput) setText((current) => current || value)
+        if (!fromInput) return
+        setText((current) => current || value)
+        attachment.restore(image)
       },
     })
   }
@@ -104,6 +113,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
               className="rounded-lg border border-line-strong px-3 py-2.5 transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand-soft"
               onSubmit={(e) => { e.preventDefault(); submit(text, true) }}
             >
+              <ImagePreview attachment={attachment} className="mb-2.5" />
               <textarea
                 rows={1}
                 value={text}
@@ -116,10 +126,18 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
                     e.currentTarget.form?.requestSubmit()
                   }
                 }}
+                onPaste={(e) => {
+                  // 微信、系统截图可以直接粘贴
+                  const file = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'))
+                  if (!file) return
+                  e.preventDefault()
+                  void attachment.pick(file)
+                }}
                 className="field-sizing-content mb-2.5 block max-h-32 w-full resize-none outline-none placeholder:text-mute"
               />
-              <div className="flex justify-end">
-                <Button type="submit" variant="primary" disabled={!canAsk || !text.trim()}>发送</Button>
+              <div className="flex items-center justify-between">
+                <ImageButton attachment={attachment} disabled={send.isPending} className="-ml-1.5" />
+                <Button type="submit" variant="primary" disabled={!canAsk || (!text.trim() && !attachment.image)}>发送</Button>
               </div>
             </form>
           </footer>
