@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import re
+from typing import NamedTuple
 
 from fastapi import HTTPException
 
@@ -36,6 +37,35 @@ ID = r'(?:wx|memo|card|rec\d+)-[\w-]+'
 CITATION = re.compile(rf'[\[【]\s*{ID}(?:\s*[,，、;；]\s*{ID})*\s*[\]】]')
 
 
+class Reply(NamedTuple):
+    text: str
+    quotes: list[str] = []
+
+    def plain(self) -> str:
+        return '\n'.join([self.text, '', '原话依据', *self.quotes]) if self.quotes else self.text
+
+    def card(self) -> dict:
+        """卡片 JSON 2.0：正文直接显示，原话收在折叠面板里，默认收起。"""
+        return {'schema': '2.0', 'body': {'elements': [
+            plain_text(self.text),
+            {
+                'tag': 'collapsible_panel',
+                'expanded': False,
+                'header': {
+                    'title': {'tag': 'plain_text', 'content': f'原话依据（{len(self.quotes)} 条）'},
+                    'icon': {'tag': 'standard_icon', 'token': 'down-small-ccm_outlined', 'size': '16px 16px'},
+                    'icon_position': 'follow_text',
+                    'icon_expanded_angle': -180,
+                },
+                'elements': [plain_text(quote) for quote in self.quotes],
+            },
+        ]}}
+
+
+def plain_text(content: str) -> dict:
+    return {'tag': 'div', 'text': {'tag': 'plain_text', 'content': content}}
+
+
 class Bot:
     def __init__(self, settings: Settings):
         state = create_app(settings).state
@@ -44,39 +74,40 @@ class Bot:
         self.materials = state.materials
         self.store.initialize()
 
-    def reply(self, open_id: str, text: str) -> str:
+    def reply(self, open_id: str, text: str) -> Reply:
         if not text:
-            return HELP
+            return Reply(HELP)
         visitor_id = f'feishu:{open_id}'
         self.store.ensure_visitor(visitor_id)
         if text == CLEAR:
             self.store.clear_thread(visitor_id)
-            return '对话已清空'
+            return Reply('对话已清空')
         command = COMMAND.fullmatch(text)
         try:
             if command:
                 return self.outbound(visitor_id, *command.groups())
             answer = self.assistant.ask(visitor_id, Question(text=text))['messages'][-1]
         except HTTPException as error:
-            return str(error.detail)
+            return Reply(str(error.detail))
         except Exception:
             log.exception('处理飞书指令失败')
-            return '服务暂时无法处理请求，请稍后重试'
+            return Reply('服务暂时无法处理请求，请稍后重试')
         return self.render(visitor_id, answer)
 
-    def outbound(self, visitor_id: str, action: str, rest: str) -> str:
+    def outbound(self, visitor_id: str, action: str, rest: str) -> Reply:
         arguments = ARGUMENTS.fullmatch(rest)
         if not arguments or not arguments[2].strip():
-            return USAGE
+            return Reply(USAGE)
         route, label = ROUTE_WORDS[arguments[1]]
         content = arguments[2].strip()
         if action == '把关':
             report = self.assistant.reviewer.check(visitor_id, CheckRequest(route=route, text=content)).to_api()
             return self.render_check(visitor_id, label, report)
         draft = self.assistant.draft(visitor_id, DraftRequest(route=route, purpose=content))
-        return f"草稿（未发送）\n{draft['text']}\n\n{self.render_check(visitor_id, label, draft['check'])}"
+        check = self.render_check(visitor_id, label, draft['check'])
+        return check._replace(text=f"草稿（未发送）\n{draft['text']}\n\n{check.text}")
 
-    def render_check(self, visitor_id: str, label: str, report: dict) -> str:
+    def render_check(self, visitor_id: str, label: str, report: dict) -> Reply:
         issues = list(report['issues'])
         reminder = report.get('routingReminder')
         if reminder and reminder not in issues:
@@ -98,19 +129,17 @@ class Bot:
                 lines.append(f"改法：{item['replacement'] or '删除这段文字'}")
             marks = ''.join(f"[{numbers.setdefault(s['id'], len(numbers) + 1)}]" for s in item['sources'])
             lines.append(f'依据：{marks}')
-        return '\n'.join([*lines, *self.quotes(visitor_id, numbers)])
+        return Reply('\n'.join(lines), self.quotes(visitor_id, numbers))
 
     def quotes(self, visitor_id: str, numbers: dict[str, int]) -> list[str]:
-        if not numbers:
-            return []
         assignments = self.store.changes(visitor_id, 'speaker')
-        lines = ['', '原话依据']
+        lines = []
         for line_id, index in numbers.items():
             source = self.materials.source(line_id, assignments)
             lines.append(f"[{index}] {source['speaker']} {source['time']}：{source['quote']}")
         return lines
 
-    def render(self, visitor_id: str, answer: dict) -> str:
+    def render(self, visitor_id: str, answer: dict) -> Reply:
         """飞书里点不开原话，把编号换成序号，原话附在回答后面。"""
         known = [source['id'] for source in answer['sources']]
         numbers: dict[str, int] = {}
@@ -123,12 +152,15 @@ class Bot:
         ).replace('**', '')
         for line_id in known:
             number(line_id)
-        return '\n'.join([body, *self.quotes(visitor_id, numbers)])
+        return Reply(body, self.quotes(visitor_id, numbers))
 
 
 def main():
     import lark_oapi as lark
-    from lark_oapi.api.im.v1 import ReplyMessageRequest, ReplyMessageRequestBody
+    from lark_oapi.api.im.v1 import (
+        CreateMessageReactionRequest, CreateMessageReactionRequestBody, Emoji,
+        ReplyMessageRequest, ReplyMessageRequestBody,
+    )
 
     settings = Settings()
     secret = settings.feishu_app_secret.get_secret_value() if settings.feishu_app_secret else ''
@@ -140,17 +172,38 @@ def main():
     client = lark.Client.builder().app_id(settings.feishu_app_id).app_secret(secret).build()
     # 单线程：事件回调立即返回，回答按顺序生成，同一个人连续提问不会互相覆盖
     worker = ThreadPoolExecutor(max_workers=1)
+    # 表情单独发，不跟着回答排队，连发几条也能马上看到“收到”
+    reactor = ThreadPoolExecutor(max_workers=1)
     # 飞书可能重复投递同一条消息
     seen: set[str] = set()
 
-    def send(message_id: str, text: str):
+    def send(message_id: str, message_type: str, content: dict) -> bool:
         request = ReplyMessageRequest.builder().message_id(message_id).request_body(
-            ReplyMessageRequestBody.builder().msg_type('text')
-            .content(json.dumps({'text': text}, ensure_ascii=False)).build()
+            ReplyMessageRequestBody.builder().msg_type(message_type)
+            .content(json.dumps(content, ensure_ascii=False)).build()
         ).build()
         response = client.im.v1.message.reply(request)
         if not response.success():
             log.error('回复失败：%s %s', response.code, response.msg)
+        return response.success()
+
+    def send_reply(message_id: str, reply: Reply):
+        # 没有原话就发普通文本；卡片发送失败时退回纯文本，不丢回答
+        if not reply.quotes or not send(message_id, 'interactive', reply.card()):
+            send(message_id, 'text', {'text': reply.plain()})
+
+    def acknowledge(message_id: str):
+        """给收到的消息点 Get 表情。失败只记日志，不影响回答。"""
+        try:
+            request = CreateMessageReactionRequest.builder().message_id(message_id).request_body(
+                CreateMessageReactionRequestBody.builder()
+                .reaction_type(Emoji.builder().emoji_type('Get').build()).build()
+            ).build()
+            response = client.im.v1.message_reaction.create(request)
+            if not response.success():
+                log.warning('添加表情失败：%s %s', response.code, response.msg)
+        except Exception:
+            log.exception('添加表情失败')
 
     def handle(message_id: str, open_id: str, message_type: str, content: str):
         try:
@@ -158,7 +211,7 @@ def main():
             if message_type == 'text':
                 # 群里 @机器人 时正文带占位符
                 text = re.sub(r'@_user_\d+', '', json.loads(content)['text']).strip()
-            send(message_id, bot.reply(open_id, text))
+            send_reply(message_id, bot.reply(open_id, text))
         except Exception:
             log.exception('处理飞书消息失败')
 
@@ -167,6 +220,7 @@ def main():
         if message.message_id in seen:
             return
         seen.add(message.message_id)
+        reactor.submit(acknowledge, message.message_id)
         worker.submit(handle, message.message_id, data.event.sender.sender_id.open_id,
                       message.message_type, message.content)
 

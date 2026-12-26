@@ -50,7 +50,7 @@ pnpm dev
 
 ## 飞书机器人（演示）
 
-在飞书里直接向 AI 销售助手提问（红线、待办等），回答附原话。目前只支持文字。
+在飞书里直接向 AI 销售助手提问（红线、待办等），回答附原话，默认折叠，点“原话依据”展开（需飞书 7.20 及以上版本）。目前只支持文字。
 
 也可以做发送前把关和起草，指令里要写明去向（`经贺旭`、`给袁工`、`给贺旭`）：
 
@@ -60,7 +60,7 @@ pnpm dev
 ```
 
 1. 在[飞书开放平台](https://open.feishu.cn/app)创建企业自建应用，添加“机器人”能力。
-2. 权限管理里开通接收单聊消息（`im:message.p2p_msg:readonly`）和以应用身份发消息（`im:message:send_as_bot`）。
+2. 权限管理里开通接收单聊消息（`im:message.p2p_msg:readonly`）、以应用身份发消息（`im:message:send_as_bot`）和添加消息表情回复（收到消息时点 Get 表情，不开通只是没有表情）。
 3. 把 App ID、App Secret 填到根目录 `.env` 的 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`，模型接口也要配好。
 4. 启动机器人，保持运行。本机：`cd backend && uv run --group feishu python -m app.feishu`；Docker：`docker compose --profile feishu up --build -d --wait`（同时启动网页）。两种方式只用一种。
 5. 回到后台「事件与回调」，订阅方式选“使用长连接接收事件”，添加“接收消息”（`im.message.receive_v1`），然后创建版本并发布。
