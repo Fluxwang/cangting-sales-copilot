@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 import json
+import logging
 from pathlib import Path
 import secrets
 import sqlite3
@@ -9,6 +10,8 @@ from typing import Any
 from fastapi import HTTPException
 
 from .images import Image
+
+log = logging.getLogger(__name__)
 
 COOKIE_NAME = 'lanxi_visitor'
 COOKIE_AGE = 60 * 60 * 24 * 365
@@ -22,6 +25,7 @@ class Store:
     def connect(self):
         db = sqlite3.connect(self.path)
         try:
+            db.execute('PRAGMA secure_delete = ON')
             with db:
                 yield db
         finally:
@@ -100,6 +104,7 @@ class Store:
             db.execute('UPDATE visitors SET thread_revision = thread_revision + 1 WHERE id = ?', (visitor_id,))
             db.execute('DELETE FROM changes WHERE visitor_id = ?', (visitor_id,))
             db.execute('DELETE FROM images WHERE visitor_id = ?', (visitor_id,))
+            self._flush_deletions(db)
 
     def thread(self, visitor_id: str) -> tuple[int, list[dict[str, Any]]]:
         with self.connect() as db:
@@ -138,6 +143,16 @@ class Store:
             db.execute('UPDATE visitors SET thread_revision = thread_revision + 1 WHERE id = ?', (visitor_id,))
             db.execute("DELETE FROM changes WHERE visitor_id = ? AND kind = 'thread'", (visitor_id,))
             db.execute('DELETE FROM images WHERE visitor_id = ?', (visitor_id,))
+            self._flush_deletions(db)
+
+    @staticmethod
+    def _flush_deletions(db: sqlite3.Connection):
+        db.commit()
+        # 把清除后的页面写回数据库，并截断可能还留有原图的 WAL。
+        busy, _, _ = db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+        if busy:
+            # 数据已经删除，只是旧页面还没覆盖；下次清空或 SQLite 自动写回时会处理，不向用户报错
+            log.warning('有其他连接在读，本次未能截断 WAL')
 
     def reserve_call(self, visitor_id: str, visitor_limit: int, site_limit: int):
         with self.connect() as db:

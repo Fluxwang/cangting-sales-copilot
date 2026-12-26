@@ -6,11 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import re
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from fastapi import HTTPException
 
-from .assistant import DraftRequest, Question
+from .assistant import DraftRequest
 from .images import read_image
 from .main import create_app
 from .review import CheckRequest
@@ -76,21 +76,23 @@ class Bot:
         self.materials = state.materials
         self.store.initialize()
 
-    def reply(self, open_id: str, text: str, image: bytes | None = None) -> Reply:
+    def reply(self, open_id: str, chat_id: str, text: str, image: bytes | None = None) -> Reply:
         if not text and image is None:
             return Reply(HELP)
         visitor_id = f'feishu:{open_id}'
-        self.store.ensure_visitor(visitor_id)
-        if text == CLEAR:
-            self.store.clear_thread(visitor_id)
-            return Reply('对话已清空')
-        command = COMMAND.fullmatch(text) if image is None else None
+        # 旧历史按发送者混存，保留发送者额度，为每个聊天单独存储对话和图片。
+        thread_id = f'{visitor_id}:{chat_id}'
         try:
+            self.store.ensure_visitor(visitor_id)
+            command = COMMAND.fullmatch(text) if image is None else None
             if command:
                 return self.outbound(visitor_id, *command.groups())
-            answer = self.assistant.ask(visitor_id, Question(
-                text=text, image=read_image(image).data_url() if image is not None else None,
-            ))['messages'][-1]
+            picture = read_image(image) if image is not None else None
+            self.store.ensure_visitor(thread_id)
+            if text == CLEAR and picture is None:
+                self.store.clear_thread(thread_id)
+                return Reply('对话已清空')
+            answer = self.assistant.ask(visitor_id, text, picture, thread_id=thread_id)['messages'][-1]
         except HTTPException as error:
             return Reply(str(error.detail))
         except Exception:
@@ -177,6 +179,20 @@ def parse_message(message_type: str, content: str) -> tuple[str, str | None]:
     return '', None
 
 
+def handle_message(bot: Bot, message_id: str, open_id: str, chat_id: str, message_type: str, content: str,
+                   download: Callable[[str, str], bytes | None]) -> Reply:
+    text, image_key = parse_message(message_type, content)
+    image = None
+    if image_key is not None:
+        try:
+            image = download(message_id, image_key)
+        except Exception:
+            log.exception('下载图片失败')
+        if image is None:
+            return Reply('图片下载失败，请重试或改用文字描述')
+    return bot.reply(open_id, chat_id, text, image)
+
+
 def main():
     import lark_oapi as lark
     from lark_oapi.api.im.v1 import (
@@ -235,25 +251,23 @@ def main():
             return None
         return response.file.read()
 
-    def handle(message_id: str, open_id: str, message_type: str, content: str):
+    def handle(message_id: str, open_id: str, chat_id: str, message_type: str, content: str):
         try:
-            text, image_key = parse_message(message_type, content)
-            image = download(message_id, image_key) if image_key else None
-            if image_key and image is None:
-                send_reply(message_id, Reply('图片下载失败，请重试或改用文字描述'))
-                return
-            send_reply(message_id, bot.reply(open_id, text, image))
+            send_reply(message_id, handle_message(bot, message_id, open_id, chat_id, message_type, content, download))
         except Exception:
             log.exception('处理飞书消息失败')
 
     def on_message(data):
         message = data.event.message
+        open_id = data.event.sender.sender_id.open_id
+        if not open_id or not message.chat_id:
+            log.warning('飞书消息缺少发送者或聊天标识')
+            return
         if message.message_id in seen:
             return
         seen.add(message.message_id)
         reactor.submit(acknowledge, message.message_id)
-        worker.submit(handle, message.message_id, data.event.sender.sender_id.open_id,
-                      message.message_type, message.content)
+        worker.submit(handle, message.message_id, open_id, message.chat_id, message.message_type, message.content)
 
     handler = lark.EventDispatcherHandler.builder('', '').register_p2_im_message_receive_v1(on_message).build()
     lark.ws.Client(settings.feishu_app_id, secret, event_handler=handler, log_level=lark.LogLevel.INFO).start()

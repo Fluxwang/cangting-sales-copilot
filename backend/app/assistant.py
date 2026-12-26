@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .curated import RULES
-from .images import decode_image
+from .images import Image
 from .materials import Materials
 from .model import ModelCalls
 from .prompts import ANSWER, DRAFT, IMAGE
@@ -89,11 +89,11 @@ class Assistant:
                 raise HTTPException(503, '起草内容与最终读者要求冲突，请调整沟通目的后重试')
         return {'text': draft_text, 'check': check.to_api()}
 
-    def ask(self, visitor_id: str, question: Question):
-        image = decode_image(question.image) if question.image else None
-        asked = question.text.strip() or (IMAGE_QUESTION if image else '')
+    def ask(self, visitor_id: str, text: str, image: Image | None = None, *, thread_id: str | None = None):
+        thread_owner = thread_id if thread_id is not None else visitor_id
+        asked = text.strip() or (IMAGE_QUESTION if image else '')
         validate_text(asked, self.calls.settings.max_content_length, '问题')
-        revision, history = self.store.thread(visitor_id)
+        revision, history = self.store.thread(thread_owner)
         recent = history[-20:]
         has_image = image is not None or any(message.get('imageText') for message in recent)
         assignments = self.store.changes(visitor_id, 'speaker')
@@ -133,5 +133,5 @@ class Assistant:
             # 之后的追问看不到原图，靠这段识别结果回答
             reply['imageText'] = answer.imageText.strip()[:4000]
         added = [asking, reply]
-        self.store.save_thread(visitor_id, revision, history + added, saved)
+        self.store.save_thread(thread_owner, revision, history + added, saved)
         return {'messages': added}

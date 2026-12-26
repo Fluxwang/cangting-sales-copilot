@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .assistant import Assistant, DraftRequest, Question
 from .curated import build_curated
+from .images import decode_image
 from .materials import Materials
 from .model import ModelCalls, ModelClient
 from .review import CheckRequest, Reviewer
@@ -263,7 +264,7 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     @api.post('/projects/{project_id}/assistant/messages')
     def message(project_id: str, body: Question, visitor_id: str = Depends(visitor)):
         require_project(project_id)
-        return assistant.ask(visitor_id, body)
+        return assistant.ask(visitor_id, body.text, decode_image(body.image) if body.image else None)
 
     @app.api_route('/api', methods=['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'], include_in_schema=False)
     def api_root():
