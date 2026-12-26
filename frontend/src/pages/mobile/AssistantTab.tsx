@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAssignSpeaker, useConfirmSpeakers, useProjects, useRecording, useSendMessage, useThread } from '../../api/hooks'
 import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
@@ -8,8 +8,8 @@ import { ClearThread } from '../../components/ClearThread'
 import { Shortcuts } from '../../components/Shortcuts'
 import { ThreadMessages } from '../../components/ThreadMessages'
 import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
-import { prefersReducedMotion } from '../../lib/motion'
 import { timeParts } from '../../lib/time'
+import { useThreadScroll } from '../../lib/useThreadScroll'
 import type { PersonRole, Recording } from '../../types/api'
 
 export function AssistantTab({ projectId, active, onShowBoard }: {
@@ -22,34 +22,12 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
   const recording = useRecording(projectId)
   const send = useSendMessage(projectId)
   const [text, setText] = useState('')
-  const list = useRef<HTMLDivElement>(null)
-  const didInitialScroll = useRef(false)
-  const prevActive = useRef(active)
-  const count = thread.data?.messages.length
+  const { listRef, scrollTargetRef } = useThreadScroll(active, thread.data?.messages, send.isPending)
+  const canAsk = thread.data !== undefined && !send.isPending
   const asOf = project && timeParts(project.materialsAsOf)
 
-  // 有对话时停在最新一条；还没有对话时保持在顶部的说话人确认卡
-  useEffect(() => {
-    if (!active || !list.current) {
-      prevActive.current = active
-      return
-    }
-    const openingNow = !prevActive.current
-    prevActive.current = active
-    const smooth = didInitialScroll.current && !openingNow && !prefersReducedMotion()
-    if (count || send.isPending) {
-      list.current.scrollTo({
-        top: list.current.scrollHeight,
-        behavior: smooth ? 'smooth' : 'auto',
-      })
-      if (count !== undefined) didInitialScroll.current = true
-    } else if (count === 0) {
-      didInitialScroll.current = true
-    }
-  }, [active, count, send.isPending])
-
   const submit = (value: string, fromInput = false) => {
-    if (!value.trim() || send.isPending) return
+    if (!value.trim() || !canAsk) return
     // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
     if (fromInput) setText('')
     send.mutate(value.trim(), {
@@ -61,7 +39,7 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
 
   return (
     <div className={cx('min-h-0 flex-1 flex-col', active ? 'animate-tab-in flex' : 'hidden')}>
-      <div ref={list} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
+      <div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-3.5 py-3">
           {asOf && (
             <p className="text-center text-[11px]/4 text-mute">
@@ -79,15 +57,20 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
                   pending={send.isPending}
                   freshId={send.data?.messages.at(-1)?.id}
                   assistantClass="border border-line bg-card"
+                  scrollTargetRef={scrollTargetRef}
                 />
                 {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
               </>
             )}
           </Query>
           {send.isPending && (
-            <PendingReply question={send.variables} assistantClass="border border-line bg-card" />
+            <PendingReply
+              question={send.variables}
+              assistantClass="border border-line bg-card"
+              scrollTargetRef={scrollTargetRef}
+            />
           )}
-          <Shortcuts pending={send.isPending} onAsk={submit} />
+          <Shortcuts askDisabled={!canAsk} onAsk={submit} />
         </div>
       </div>
 
@@ -105,7 +88,7 @@ export function AssistantTab({ projectId, active, onShowBoard }: {
             enterKeyHint="send"
             className="h-8 min-w-0 flex-1 rounded-2xl border border-transparent bg-fill px-3 pb-0.5 text-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-mute focus:border-brand focus:ring-2 focus:ring-brand-soft"
           />
-          <Button type="submit" variant="primary" size="md" className="h-8" disabled={send.isPending || !text.trim()}>发送</Button>
+          <Button type="submit" variant="primary" size="md" className="h-8" disabled={!canAsk || !text.trim()}>发送</Button>
         </form>
       </footer>
     </div>

@@ -6,7 +6,7 @@ import { useOverlay } from './overlay'
 import { cx } from './ui'
 
 /** 快捷任务胶囊，随文字长短换行，可收起到只剩第一行。白底是问 AI，浅青底是打开草稿去把关 */
-export function Shortcuts({ pending, onAsk }: { pending: boolean; onAsk: (question: string) => void }) {
+export function Shortcuts({ askDisabled, onAsk }: { askDisabled: boolean; onAsk: (question: string) => void }) {
   const { openDraft } = useOverlay()
   const [open, setOpen] = useState(true)
   const [firstRow, setFirstRow] = useState(SHORTCUTS.length)
@@ -18,11 +18,12 @@ export function Shortcuts({ pending, onAsk }: { pending: boolean; onAsk: (questi
   useEffect(() => {
     const el = chips.current
     if (!el) return
+    const items = Array.from(el.children) as HTMLElement[]
     const observer = new ResizeObserver(() => {
-      const items = [...el.children] as HTMLElement[]
       setFirstRow(items.filter((item) => item.offsetTop === items[0]?.offsetTop).length)
     })
     observer.observe(el)
+    items.forEach((item) => observer.observe(item, { box: 'border-box' }))
     return () => observer.disconnect()
   }, [])
 
@@ -45,7 +46,7 @@ export function Shortcuts({ pending, onAsk }: { pending: boolean; onAsk: (questi
           <button
             key={item.label}
             type="button"
-            disabled={'ask' in item && pending}
+            disabled={'ask' in item && askDisabled}
             onClick={() => 'draft' in item ? openDraft(item.draft) : onAsk(item.ask)}
             className={cx(
               'inline-flex h-[30px] items-center gap-1.5 rounded-full border pr-3 pl-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-smooth enabled:hover:border-brand-line enabled:hover:bg-brand-soft enabled:hover:text-brand enabled:active:scale-[0.96] disabled:opacity-50',

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
 import sparkleIcon from '../assets/sparkle-chrome.svg'
-import { prefersReducedMotion } from '../lib/motion'
+import { useThreadScroll } from '../lib/useThreadScroll'
 import { AssistantToggle } from './AssistantToggle'
 import { useOverlay } from './overlay'
 import { PendingReply } from './PendingReply'
@@ -21,27 +21,8 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
   const send = useSendMessage(projectId)
   const { hasActiveModal } = useOverlay()
   const [text, setText] = useState('')
-  const list = useRef<HTMLDivElement>(null)
-  const didInitialScroll = useRef(false)
-  const prevOpen = useRef(open)
-  const count = thread.data?.messages.length
-
-  useEffect(() => {
-    if (!open || !list.current) {
-      prevOpen.current = open
-      return
-    }
-    const openingNow = !prevOpen.current
-    prevOpen.current = open
-    const smooth = didInitialScroll.current && !openingNow && !prefersReducedMotion()
-    if (count !== undefined || send.isPending) {
-      list.current.scrollTo({
-        top: list.current.scrollHeight,
-        behavior: smooth ? 'smooth' : 'auto',
-      })
-      if (count !== undefined) didInitialScroll.current = true
-    }
-  }, [count, open, send.isPending])
+  const { listRef, scrollTargetRef } = useThreadScroll(open, thread.data?.messages, send.isPending)
+  const canAsk = thread.data !== undefined && !send.isPending
 
   useEffect(() => {
     if (docked || !open || hasActiveModal) return
@@ -53,7 +34,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
   }, [docked, open, hasActiveModal, onCollapse])
 
   const submit = (value: string, fromInput = false) => {
-    if (!value.trim() || send.isPending) return
+    if (!value.trim() || !canAsk) return
     // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
     if (fromInput) setText('')
     send.mutate(value.trim(), {
@@ -94,20 +75,25 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
             <AssistantToggle ref={collapseBtnRef} open onClick={onCollapse} />
           </header>
 
-          <div ref={list} className="min-h-0 flex-1 overflow-y-auto border-l border-line p-4" aria-live="polite">
+          <div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto border-l border-line p-4" aria-live="polite">
             {/* 快捷任务跟在对话末尾；对话还短时贴在输入框上方 */}
             <div className="flex min-h-full flex-col gap-3.5">
               <Query query={thread}>
                 {({ messages }) => (
                   <>
-                    <ThreadMessages messages={messages} pending={send.isPending} freshId={send.data?.messages.at(-1)?.id} />
+                    <ThreadMessages
+                      messages={messages}
+                      pending={send.isPending}
+                      freshId={send.data?.messages.at(-1)?.id}
+                      scrollTargetRef={scrollTargetRef}
+                    />
                     {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
                   </>
                 )}
               </Query>
-              {send.isPending && <PendingReply question={send.variables} />}
+              {send.isPending && <PendingReply question={send.variables} scrollTargetRef={scrollTargetRef} />}
               <div className="mt-auto">
-                <Shortcuts pending={send.isPending} onAsk={submit} />
+                <Shortcuts askDisabled={!canAsk} onAsk={submit} />
               </div>
             </div>
           </div>
@@ -133,7 +119,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
                 className="field-sizing-content mb-2.5 block max-h-32 w-full resize-none outline-none placeholder:text-mute"
               />
               <div className="flex justify-end">
-                <Button type="submit" variant="primary" disabled={send.isPending || !text.trim()}>发送</Button>
+                <Button type="submit" variant="primary" disabled={!canAsk || !text.trim()}>发送</Button>
               </div>
             </form>
           </footer>
