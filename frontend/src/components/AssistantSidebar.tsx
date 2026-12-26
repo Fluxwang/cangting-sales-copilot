@@ -119,12 +119,12 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
                       ))}
                     </div>
                   </section>
-                  <ThreadMessages messages={messages} />
+                  <ThreadMessages messages={messages} pending={send.isPending} freshId={send.data?.messages.at(-1)?.id} />
                   {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
                 </>
               )}
             </Query>
-            {send.isPending && <PendingReply projectId={projectId} question={send.variables} />}
+            {send.isPending && <PendingReply question={send.variables} />}
           </div>
 
           <footer className="border-t border-l border-line px-3.5 pt-3 pb-3.5">

@@ -1,12 +1,19 @@
 import type { AssistantMessage } from '../types/api'
+import { AnswerSteps } from './AnswerSteps'
 import { AnswerText } from './AnswerText'
 import { cx } from './ui'
 
-/** 对话气泡，桌面侧栏与手机端共用。assistantClass 用来适配两处不同的页面底色 */
-export function ThreadMessages({ messages, assistantClass = 'bg-soft' }: {
+/**
+ * 对话气泡，桌面侧栏与手机端共用。assistantClass 用来适配两处不同的页面底色。
+ * 只有最新一条回答带过程，等待下一条时收起；freshId 是刚收到的回答，刷新后读出的历史不算。
+ */
+export function ThreadMessages({ messages, pending, freshId, assistantClass = 'bg-soft' }: {
   messages: AssistantMessage[]
+  pending: boolean
+  freshId?: string
   assistantClass?: string
 }) {
+  const latestId = pending ? undefined : messages.at(-1)?.id
   return messages.map((message) => (
     <div key={message.id} className={cx(
       'animate-message-in rounded-[10px] p-3',
@@ -14,7 +21,12 @@ export function ThreadMessages({ messages, assistantClass = 'bg-soft' }: {
     )}>
       {message.role === 'user'
         ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{message.text}</p>
-        : <AnswerText text={message.text} sources={message.sources} />}
+        : (
+          <>
+            {message.id === latestId && <AnswerSteps sourceCount={message.sources.length} fresh={message.id === freshId} />}
+            <AnswerText text={message.text} sources={message.sources} />
+          </>
+        )}
     </div>
   ))
 }

@@ -81,13 +81,18 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
           <Query query={thread}>
             {({ messages }) => (
               <>
-                <ThreadMessages messages={messages} assistantClass="border border-line bg-card" />
+                <ThreadMessages
+                  messages={messages}
+                  pending={send.isPending}
+                  freshId={send.data?.messages.at(-1)?.id}
+                  assistantClass="border border-line bg-card"
+                />
                 {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
               </>
             )}
           </Query>
           {send.isPending && (
-            <PendingReply projectId={projectId} question={send.variables} assistantClass="border border-line bg-card" />
+            <PendingReply question={send.variables} assistantClass="border border-line bg-card" />
           )}
           <div className="flex flex-wrap gap-1.5">
             {shortcuts.map(({ label, run, disabled }) => (
