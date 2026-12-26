@@ -115,10 +115,11 @@ def test_draft_automatically_checks_and_reports_generation_failure(tmp_path):
 
 
 def test_answer_text_citations_get_sources_even_when_not_listed(tmp_path):
-    model = FakeModel({'answer': '公司名先别放。[wx-1349][wx-1352, made-up]', 'sourceIds': ['wx-1352']})
+    model = FakeModel({'answer': '公司名先别放。[原话编号][原话编号 wx-1349][wx-1352, made-up]', 'sourceIds': ['wx-1352']})
     with client(tmp_path, model) as app:
         reply = app.post(MESSAGES, json={'text': '贺旭提过什么？'}).json()['messages'][1]
         assert [s['id'] for s in reply['sources']] == ['wx-1352', 'wx-1349']
+        assert reply['text'] == '公司名先别放。[wx-1349][wx-1352, made-up]'
 
 
 def test_product_note_reaches_the_model_and_can_be_cited(tmp_path):
@@ -201,3 +202,21 @@ def test_unconfirmed_jump_is_a_reminder_for_every_reader(tmp_path):
             assert result['status'] == 'complete'
             assert [(x['ruleId'], x['level']) for x in result['issues']] == [('jump', 'reminder')]
             assert result['issues'][0]['sources'][0]['id'] == 'memo-3'
+
+
+def test_company_keyword_and_model_finding_are_reported_once(tmp_path):
+    text = '这是沧汀做的样例，沧汀敬上。'
+    model = FakeModel(
+        {'issues': [issue('company', '沧汀做的', '')]},
+        {'issues': [issue('company', '沧汀做的', '沧汀出的')]},
+        {'issues': [issue('company', '沧汀做的')]},
+    )
+    with client(tmp_path, model) as app:
+        def check():
+            result = app.post(CHECK, json={'route': 'via_hexu', 'text': text}).json()
+            assert result['status'] == 'complete'
+            return sorted((x['start'], x['quote'], x['replacement']) for x in result['issues'])
+
+        assert check() == [(2, '沧汀做的', ''), (9, '沧汀', None)]
+        # 改法里还带公司名，或没给改法时，保留关键词的拦截
+        assert check() == check() == [(2, '沧汀', None), (9, '沧汀', None)]

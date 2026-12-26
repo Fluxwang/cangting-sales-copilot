@@ -35,6 +35,10 @@ class Answer(BaseModel):
     sourceIds: list[str]
 
 
+# 提示词格式示例里的占位字样，模型偶尔会抄成 [原话编号] 或 [原话编号 wx-1349]
+PLACEHOLDER = re.compile(r'[\[【]\s*原话编号\s*[\]】]|(?<=[\[【])\s*原话编号[\s:：]*')
+
+
 class Assistant:
     def __init__(self, materials: Materials, store: Store, calls: ModelCalls, reviewer: Reviewer,
                  progress: Callable[[str], dict[str, Any]]):
@@ -96,7 +100,7 @@ class Assistant:
             )
         except ValidationError as error:
             raise HTTPException(503, 'AI 回答格式有误，请重试') from error
-        text = answer.answer.strip()
+        text = PLACEHOLDER.sub('', answer.answer).strip()
         # 正文里引用了却漏列的编号也要带上出处，界面才点得开
         inline = [line_id for group in re.findall(r'[\[【]([^\]】]*)[\]】]', text) for line_id in re.split(r'[\s,，、;；]+', group)]
         valid = dict.fromkeys(line_id for line_id in [*answer.sourceIds, *inline] if line_id in self.materials.locations)
