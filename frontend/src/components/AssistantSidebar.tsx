@@ -5,6 +5,7 @@ import { prefersReducedMotion } from '../lib/motion'
 import { AssistantToggle } from './AssistantToggle'
 import { useOverlay } from './overlay'
 import { PendingReply } from './PendingReply'
+import { ClearThread } from './ClearThread'
 import { ThreadMessages } from './ThreadMessages'
 import { Button, cx, Query } from './ui'
 
@@ -119,6 +120,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
                     </div>
                   </section>
                   <ThreadMessages messages={messages} />
+                  {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
                 </>
               )}
             </Query>

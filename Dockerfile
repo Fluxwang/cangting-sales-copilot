@@ -9,7 +9,7 @@ FROM python:3.13-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.11.6 /uv /usr/local/bin/uv
 WORKDIR /srv/backend
 COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
-RUN uv sync --locked --no-dev --no-cache
+RUN uv sync --locked --no-dev --group feishu --no-cache
 COPY backend/app ./app
 COPY --from=frontend /build/dist /srv/frontend/dist
 ENV DATABASE_PATH=/data/lanxi.sqlite3

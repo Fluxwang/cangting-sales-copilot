@@ -59,7 +59,7 @@ def main():
         parser.error('--runs 需要为正数')
     settings = Settings()
     if not settings.llm_api_key or not settings.llm_api_key.get_secret_value():
-        parser.error('需要在环境或 backend/.env 中配置 LLM_API_KEY')
+        parser.error('需要在环境或 仓库根目录的 .env 中配置 LLM_API_KEY')
     cases = json.loads(Path(__file__).with_name('cases.json').read_text(encoding='utf-8'))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report: dict = {'startedAt': datetime.now(timezone.utc).isoformat(), 'cases': cases, 'models': []}

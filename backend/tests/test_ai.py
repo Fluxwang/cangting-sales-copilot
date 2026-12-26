@@ -137,6 +137,28 @@ def test_answers_filter_citations_and_share_persistent_thread(tmp_path):
         assert app.get(THREAD).json()['messages'] == []
 
 
+def test_question_carries_progress_and_clearing_thread_keeps_it(tmp_path):
+    seen = []
+
+    class RecordingModel(FakeModel):
+        def complete(self, task, system, data, schema):
+            seen.append(data)
+            return super().complete(task, system, data, schema)
+
+    model = RecordingModel({'answer': '还剩三项。[memo-3]', 'sourceIds': ['memo-3']})
+    with client(tmp_path, model) as app:
+        app.patch(f'{PROJECT}/todos/td1', json={'done': True})
+        app.patch(f'{PROJECT}/leads/l1', json={'marked': True})
+        app.post(MESSAGES, json={'text': '我还有什么没做？'})
+        assert seen[0]['todos'] == app.get(f'{PROJECT}/todos').json()
+        assert seen[0]['todos'][0]['items'][0]['done'] is True
+        assert seen[0]['leads'][0]['marked'] is True
+
+        assert app.delete(THREAD).json() == {'messages': []}
+        assert app.get(THREAD).json() == {'messages': []}
+        assert app.get(f'{PROJECT}/todos').json() == seen[0]['todos']
+
+
 def test_repeated_quote_requires_unique_context_and_direct_route_reminds(tmp_path):
     model = FakeModel(
         {'issues': [issue('entry', '进场', '发样页')]},

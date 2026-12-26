@@ -21,3 +21,6 @@ pythonpath = ["."]
 dev = [
     "pytest>=9.2.0",
 ]
+feishu = [
+    "lark-oapi>=1.10.0",
+]

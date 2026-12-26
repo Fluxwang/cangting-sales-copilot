@@ -63,6 +63,15 @@ export function useSendMessage(pid: string) {
   })
 }
 
+export function useClearThread(pid: string) {
+  const client = useQueryClient()
+  const path = `${project(pid)}/assistant/thread`
+  return useMutation({
+    mutationFn: () => request<T.AssistantThread>('DELETE', path),
+    onSuccess: (thread) => client.setQueryData<T.AssistantThread>([path], thread),
+  })
+}
+
 export const useCheck = (pid: string) =>
   useMutation({ mutationFn: (v: { route: T.OutboundRoute; text: string }) =>
     request<T.CheckResult>('POST', `${project(pid)}/check`, v),

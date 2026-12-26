@@ -1,0 +1,178 @@
+"""飞书机器人（演示）：长连接收消息，复用网页的问答、起草和发送前把关。
+
+启动：在 backend/ 下运行 uv run --group feishu python -m app.feishu
+"""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import logging
+import re
+
+from fastapi import HTTPException
+
+from .assistant import DraftRequest, Question
+from .main import create_app
+from .review import CheckRequest
+from .settings import Settings
+
+log = logging.getLogger(__name__)
+
+CLEAR = '清空对话'
+USAGE = '''把关和起草要写明去向，三选一：经贺旭（贺旭转给袁工）、给袁工、给贺旭。
+把关 经贺旭：要发的正文
+起草 给贺旭：这次要沟通什么'''
+HELP = f'''直接发文字提问，例如“和袁工沟通有哪些红线？”“还有哪些待办？”。
+{USAGE}
+发“{CLEAR}”重新开始。目前不支持文件、图片和语音。'''
+COMMAND = re.compile(r'(把关|起草)(?=$|\s|[:：]|经贺旭|给袁工|给贺旭)(.*)', re.DOTALL)
+ARGUMENTS = re.compile(r'\s*(经贺旭|给袁工|给贺旭)\s*[:：](.*)', re.DOTALL)
+ROUTE_WORDS = {
+    '经贺旭': ('via_hexu', '经贺旭转给袁工'),
+    '给袁工': ('direct_yuan', '直接发给袁工'),
+    '给贺旭': ('to_hexu', '发给贺旭本人'),
+}
+LEVELS = {'block': '拦截', 'reminder': '提醒', 'confirm': '待人工确认'}
+BASES = {'red_line': '红线', 'commitment': '林可的承诺', 'inference': '推断', 'keyword': '关键词'}
+ID = r'(?:wx|memo|card|rec\d+)-[\w-]+'
+CITATION = re.compile(rf'[\[【]\s*{ID}(?:\s*[,，、;；]\s*{ID})*\s*[\]】]')
+
+
+class Bot:
+    def __init__(self, settings: Settings):
+        state = create_app(settings).state
+        self.assistant = state.assistant
+        self.store = state.store
+        self.materials = state.materials
+        self.store.initialize()
+
+    def reply(self, open_id: str, text: str) -> str:
+        if not text:
+            return HELP
+        visitor_id = f'feishu:{open_id}'
+        self.store.ensure_visitor(visitor_id)
+        if text == CLEAR:
+            self.store.clear_thread(visitor_id)
+            return '对话已清空'
+        command = COMMAND.fullmatch(text)
+        try:
+            if command:
+                return self.outbound(visitor_id, *command.groups())
+            answer = self.assistant.ask(visitor_id, Question(text=text))['messages'][-1]
+        except HTTPException as error:
+            return str(error.detail)
+        except Exception:
+            log.exception('处理飞书指令失败')
+            return '服务暂时无法处理请求，请稍后重试'
+        return self.render(visitor_id, answer)
+
+    def outbound(self, visitor_id: str, action: str, rest: str) -> str:
+        arguments = ARGUMENTS.fullmatch(rest)
+        if not arguments or not arguments[2].strip():
+            return USAGE
+        route, label = ROUTE_WORDS[arguments[1]]
+        content = arguments[2].strip()
+        if action == '把关':
+            report = self.assistant.reviewer.check(visitor_id, CheckRequest(route=route, text=content)).to_api()
+            return self.render_check(visitor_id, label, report)
+        draft = self.assistant.draft(visitor_id, DraftRequest(route=route, purpose=content))
+        return f"草稿（未发送）\n{draft['text']}\n\n{self.render_check(visitor_id, label, draft['check'])}"
+
+    def render_check(self, visitor_id: str, label: str, report: dict) -> str:
+        issues = list(report['issues'])
+        reminder = report.get('routingReminder')
+        if reminder and reminder not in issues:
+            issues.append(reminder)
+        lines = [f'发送前把关 · {label}']
+        if report['status'] != 'complete':
+            lines.append('AI 语义检查未完成，以下仅为关键词结果')
+            if report['reason']:
+                lines.append(f"原因：{report['reason']}")
+            if not issues:
+                lines.append('关键词没有命中，不代表内容没有问题。')
+        elif not issues:
+            lines.append('未发现问题')
+
+        numbers: dict[str, int] = {}
+        for index, item in enumerate(issues, 1):
+            lines += ['', f"{index}. {LEVELS[item['level']]} · {BASES[item['basis']]}「{item['quote']}」", item['reason']]
+            if item['replacement'] is not None:
+                lines.append(f"改法：{item['replacement'] or '删除这段文字'}")
+            marks = ''.join(f"[{numbers.setdefault(s['id'], len(numbers) + 1)}]" for s in item['sources'])
+            lines.append(f'依据：{marks}')
+        return '\n'.join([*lines, *self.quotes(visitor_id, numbers)])
+
+    def quotes(self, visitor_id: str, numbers: dict[str, int]) -> list[str]:
+        if not numbers:
+            return []
+        assignments = self.store.changes(visitor_id, 'speaker')
+        lines = ['', '原话依据']
+        for line_id, index in numbers.items():
+            source = self.materials.source(line_id, assignments)
+            lines.append(f"[{index}] {source['speaker']} {source['time']}：{source['quote']}")
+        return lines
+
+    def render(self, visitor_id: str, answer: dict) -> str:
+        """飞书里点不开原话，把编号换成序号，原话附在回答后面。"""
+        known = [source['id'] for source in answer['sources']]
+        numbers: dict[str, int] = {}
+
+        def number(line_id: str) -> str:
+            return f'[{numbers.setdefault(line_id, len(numbers) + 1)}]'
+
+        body = CITATION.sub(
+            lambda match: ''.join(number(i) for i in re.findall(ID, match[0]) if i in known), answer['text'],
+        ).replace('**', '')
+        for line_id in known:
+            number(line_id)
+        return '\n'.join([body, *self.quotes(visitor_id, numbers)])
+
+
+def main():
+    import lark_oapi as lark
+    from lark_oapi.api.im.v1 import ReplyMessageRequest, ReplyMessageRequestBody
+
+    settings = Settings()
+    secret = settings.feishu_app_secret.get_secret_value() if settings.feishu_app_secret else ''
+    if not settings.feishu_app_id or not secret:
+        raise SystemExit('请先在仓库根目录的 .env 里配置 FEISHU_APP_ID 和 FEISHU_APP_SECRET')
+
+    logging.basicConfig(level=logging.INFO)
+    bot = Bot(settings)
+    client = lark.Client.builder().app_id(settings.feishu_app_id).app_secret(secret).build()
+    # 单线程：事件回调立即返回，回答按顺序生成，同一个人连续提问不会互相覆盖
+    worker = ThreadPoolExecutor(max_workers=1)
+    # 飞书可能重复投递同一条消息
+    seen: set[str] = set()
+
+    def send(message_id: str, text: str):
+        request = ReplyMessageRequest.builder().message_id(message_id).request_body(
+            ReplyMessageRequestBody.builder().msg_type('text')
+            .content(json.dumps({'text': text}, ensure_ascii=False)).build()
+        ).build()
+        response = client.im.v1.message.reply(request)
+        if not response.success():
+            log.error('回复失败：%s %s', response.code, response.msg)
+
+    def handle(message_id: str, open_id: str, message_type: str, content: str):
+        try:
+            text = ''
+            if message_type == 'text':
+                # 群里 @机器人 时正文带占位符
+                text = re.sub(r'@_user_\d+', '', json.loads(content)['text']).strip()
+            send(message_id, bot.reply(open_id, text))
+        except Exception:
+            log.exception('处理飞书消息失败')
+
+    def on_message(data):
+        message = data.event.message
+        if message.message_id in seen:
+            return
+        seen.add(message.message_id)
+        worker.submit(handle, message.message_id, data.event.sender.sender_id.open_id,
+                      message.message_type, message.content)
+
+    handler = lark.EventDispatcherHandler.builder('', '').register_p2_im_message_receive_v1(on_message).build()
+    lark.ws.Client(settings.feishu_app_id, secret, event_handler=handler, log_level=lark.LogLevel.INFO).start()
+
+
+if __name__ == '__main__':
+    main()

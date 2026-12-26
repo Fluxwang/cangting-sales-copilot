@@ -59,6 +59,10 @@ class Store:
             db.execute('INSERT INTO visitors(id) VALUES (?)', (visitor_id,))
             return visitor_id, True
 
+    def ensure_visitor(self, visitor_id: str):
+        with self.connect() as db:
+            db.execute('INSERT OR IGNORE INTO visitors(id) VALUES (?)', (visitor_id,))
+
     def changes(self, visitor_id: str, kind: str) -> dict[str, Any]:
         with self.connect() as db:
             rows = db.execute('SELECT item_id, value FROM changes WHERE visitor_id = ? AND kind = ?', (visitor_id, kind))
@@ -106,6 +110,12 @@ class Store:
             if not updated.rowcount:
                 raise HTTPException(409, '对话已更新，请重新发送这条问题')
             self._put(db, visitor_id, 'thread', 'messages', messages)
+
+    def clear_thread(self, visitor_id: str):
+        with self.connect() as db:
+            # 版本号加一，让清空前发出、尚未返回的提问不再写回
+            db.execute('UPDATE visitors SET thread_revision = thread_revision + 1 WHERE id = ?', (visitor_id,))
+            db.execute("DELETE FROM changes WHERE visitor_id = ? AND kind = 'thread'", (visitor_id,))
 
     def reserve_call(self, visitor_id: str, visitor_limit: int, site_limit: int):
         with self.connect() as db:

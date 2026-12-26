@@ -1,0 +1,74 @@
+from app.feishu import Bot, HELP, USAGE
+from app.settings import Settings
+
+
+class FakeModel:
+    def complete(self, task, system, data, schema):
+        return {'answer': '先守住红线。\n1. **不提**公司名。[wx-1349]', 'sourceIds': ['wx-1349']}
+
+
+def make_bot(tmp_path, model=None):
+    bot = Bot(Settings(database_path=tmp_path / 'db.sqlite3', llm_api_key=None, _env_file=None))
+    bot.assistant.calls.client = model
+    return bot
+
+
+def test_reply_numbers_citations_and_quotes_sources(tmp_path):
+    bot = make_bot(tmp_path, FakeModel())
+    reply = bot.reply('ou_demo', '有哪些红线？')
+    assert '不提公司名。[1]' in reply
+    assert 'wx-1349' not in reply
+    assert '原话依据\n[1] ' in reply
+
+
+def test_reply_without_model_explains_why(tmp_path):
+    assert make_bot(tmp_path).reply('ou_demo', '有哪些待办？') == 'AI 模型尚未配置'
+
+
+def test_non_text_gets_help_and_thread_can_be_cleared(tmp_path):
+    bot = make_bot(tmp_path, FakeModel())
+    assert bot.reply('ou_demo', '') == HELP
+    bot.reply('ou_demo', '红线')
+    assert bot.reply('ou_demo', '清空对话') == '对话已清空'
+    assert bot.store.thread('feishu:ou_demo')[1] == []
+
+
+class ReviewModel:
+    def complete(self, task, system, data, schema):
+        if task == 'outbound_draft':
+            return {'text': '贺工，报价单独发您。'}
+        if '进场' in data['text']:
+            return {'issues': [{'ruleId': 'entry', 'quote': '进场', 'reason': '提到了进场', 'replacement': ''}]}
+        return {'issues': []}
+
+
+def test_check_command_reports_issues_with_quotes(tmp_path):
+    reply = make_bot(tmp_path, ReviewModel()).reply('ou_demo', '把关 经贺旭：周二进场。')
+    assert '经贺旭转给袁工' in reply
+    assert '拦截 · 红线「进场」' in reply
+    assert '改法：删除这段文字' in reply
+    assert '原话依据\n[1] ' in reply
+
+
+def test_check_and_draft_pass_the_right_route(tmp_path):
+    bot = make_bot(tmp_path, ReviewModel())
+    assert '未发现问题' in bot.reply('ou_demo', '把关给贺旭:报价单独发您。')
+    reply = bot.reply('ou_demo', '起草 给贺旭：说明报价单独发')
+    assert reply.startswith('草稿（未发送）\n贺工，报价单独发您。')
+    assert '发给贺旭本人' in reply
+
+
+def test_command_without_route_or_content_returns_usage(tmp_path):
+    bot = make_bot(tmp_path, ReviewModel())
+    for text in ('把关', '把关 周二进场', '把关 经贺旭：', '起草：写一段'):
+        assert bot.reply('ou_demo', text) == USAGE
+
+
+def test_keyword_only_result_is_not_shown_as_passed(tmp_path):
+    bot = make_bot(tmp_path)
+    reply = bot.reply('ou_demo', '把关 给袁工：沧汀样例')
+    assert 'AI 语义检查未完成，以下仅为关键词结果' in reply
+    assert '拦截 · 红线「沧汀」' in reply
+    clean = bot.reply('ou_demo', '把关 给贺旭：您好')
+    assert '不代表内容没有问题' in clean
+    assert '未发现问题' not in clean

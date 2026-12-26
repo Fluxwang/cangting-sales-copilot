@@ -4,6 +4,7 @@ import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
 import { PendingReply } from '../../components/PendingReply'
 import { Select } from '../../components/Select'
+import { ClearThread } from '../../components/ClearThread'
 import { ThreadMessages } from '../../components/ThreadMessages'
 import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
 import { prefersReducedMotion } from '../../lib/motion'
@@ -78,7 +79,12 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
             {(data) => <SpeakerCard data={data} projectId={projectId} onDone={onShowBoard} />}
           </Query>
           <Query query={thread}>
-            {({ messages }) => <ThreadMessages messages={messages} assistantClass="border border-line bg-card" />}
+            {({ messages }) => (
+              <>
+                <ThreadMessages messages={messages} assistantClass="border border-line bg-card" />
+                {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
+              </>
+            )}
           </Query>
           {send.isPending && (
             <PendingReply projectId={projectId} question={send.variables} assistantClass="border border-line bg-card" />

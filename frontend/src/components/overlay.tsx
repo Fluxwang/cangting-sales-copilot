@@ -14,6 +14,14 @@ const ROUTES = [
   ['via_hexu', '经贺旭转给袁工'],
   ['direct_yuan', '直接发给袁工'],
 ] as const satisfies readonly (readonly [OutboundRoute, string])[]
+
+/** 试一试把关：取自后端评测用例 backend/eval/cases.json */
+const EXAMPLES: { label: string; route: OutboundRoute; content: string }[] = [
+  { label: '夹带公司名', route: 'via_hexu', content: '这是沧汀做的望桐桥样例，请贺工转给袁工。' },
+  { label: '换说法提进场', route: 'via_hexu', content: '22 号我们机器就过来，您留一下桥底作业位置。' },
+  { label: '否定句别误拦', route: 'via_hexu', content: '这份样例用于演示索引，表头无病害等级。' },
+  { label: '报价发给贺旭', route: 'to_hexu', content: '贺工，汐眼 S2 购机报价 12 万元，抬头开沅砺。' },
+]
 interface Overlay {
   openSource: (id: string, anchor: DOMRect) => void
   openDraft: (id: string) => void
@@ -409,6 +417,15 @@ function DraftForm({ draft, open, hidden, onClose }: { draft: Draft; open: boole
     setContent(text)
   }
 
+  const fillExample = (example: (typeof EXAMPLES)[number]) => {
+    const own = content.trim() && !EXAMPLES.some((item) => item.content === content)
+    if (own && !window.confirm('用示例替换当前内容？')) return
+    changeText(example.content)
+    setRoute(example.route)
+    setResult(null)
+    triggerFlash()
+  }
+
   const adopt = (item: CheckIssue) => {
     if (!valid || item.replacement === null) return
     const chars = Array.from(content)
@@ -490,6 +507,15 @@ function DraftForm({ draft, open, hidden, onClose }: { draft: Draft; open: boole
             {generate.isPending ? <><Spinner className="size-3" />起草中…</> : 'AI 起草'}
           </Button>
         </form>
+      )}
+      {!draft.id && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <span className="text-mute">填入示例</span>
+          {EXAMPLES.map((example) => (
+            <Button key={example.label} onClick={() => fillExample(example)}>{example.label}</Button>
+          ))}
+          <p className="w-full text-[11px]/4 text-mute">填入后点「检查」。报价那条把去向改成经贺旭转给袁工，可对比结果。</p>
+        </div>
       )}
       {generate.error && <p role="alert" className="animate-fade-in text-danger">{generate.error.message}</p>}
       {draft.context.length > 0 && (

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useDraft, useFollowUp, usePeople, useProjects, useResetDemo, useTodos } from '../../api/hooks'
+import { useDraft, useFollowUp, useMarkLead, usePeople, useProjects, useResetDemo, useTodos, useToggleTodo } from '../../api/hooks'
 import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
 import { Button, Card, Chip, Collapsible, cx, Query } from '../../components/ui'
@@ -23,7 +23,9 @@ export function BoardTab({ projectId, restOpen, onToggleRest }: {
       <Query query={todos}>
         {(groups) => <UrgentTodos groups={groups} projectId={projectId} restOpen={restOpen} onToggleRest={onToggleRest} />}
       </Query>
+      <ComposeEntry />
       <Query query={followUp}>{(data) => <Changes data={data} />}</Query>
+      <Query query={followUp}>{(data) => <Leads data={data} projectId={projectId} />}</Query>
       <Query query={people}>{(board) => <RedLines people={board.people} />}</Query>
       <ResetDemo />
     </div>
@@ -52,7 +54,7 @@ function UrgentTodos({ groups, projectId, restOpen, onToggleRest }: {
         <h2 className="text-[13px]/[19px] font-bold text-warn">今天下班前 · 紧急待办</h2>
         {hoursLeft > 0 && <Chip tone="warn">距下班约 {hoursLeft}h</Chip>}
       </div>
-      {urgent.map((todo) => <UrgentTodo key={todo.id} todo={todo} />)}
+      {urgent.map((todo) => <UrgentTodo key={todo.id} todo={todo} projectId={projectId} />)}
       <div>
         <button
           type="button"
@@ -78,14 +80,28 @@ function UrgentTodos({ groups, projectId, restOpen, onToggleRest }: {
   )
 }
 
-function UrgentTodo({ todo }: { todo: Todo }) {
+function UrgentTodo({ todo, projectId }: { todo: Todo; projectId: string }) {
+  const toggle = useToggleTodo(projectId)
+  const { toast } = useOverlay()
+  // 请求进行中先按目标状态显示，失败后自动回到服务端状态
+  const done = toggle.isPending ? toggle.variables.done : todo.done
+
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg border border-warn/25 bg-soft px-2.5 py-[9px]">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className={cx('text-xs/[17px] font-bold', todo.done && 'text-mute line-through')}>{todo.title}</p>
-        <p className="text-[11px]/4 text-mute">{todo.description}</p>
-      </div>
-      {todo.draftId && !todo.done && <DraftAction id={todo.draftId} />}
+      <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+        <input
+          type="checkbox"
+          checked={done}
+          disabled={toggle.isPending}
+          onChange={(e) => toggle.mutate({ id: todo.id, done: e.target.checked }, { onError: (err) => toast(err.message) })}
+          className="mt-px size-[15px] shrink-0 accent-success transition-transform duration-150 active:scale-90"
+        />
+        <span className="min-w-0 space-y-0.5">
+          <span className={cx('block text-xs/[17px] font-bold', done && 'text-mute line-through')}>{todo.title}</span>
+          <span className="block text-[11px]/4 text-mute">{todo.description}</span>
+        </span>
+      </label>
+      {todo.draftId && !done && <DraftAction id={todo.draftId} />}
     </div>
   )
 }
@@ -141,6 +157,29 @@ function Changes({ data }: { data: FollowUp }) {
       {data.statusNote && <p className="text-xs/[17px]">{data.statusNote}</p>}
     </Card>
   )
+}
+
+function ComposeEntry() {
+  const { compose } = useOverlay()
+  return <Button variant="primary" size="md" className="justify-center" onClick={() => compose()}>写外发内容 · 发送前把关</Button>
+}
+
+function Leads({ data, projectId }: { data: FollowUp; projectId: string }) {
+  const mark = useMarkLead(projectId)
+  const { toast } = useOverlay()
+  return data.leads.map((lead) => (
+    <Card key={lead.id} className="flex flex-col gap-2 rounded-xl px-3.5 py-3">
+      <h2 className="text-[13px]/[19px] font-bold">潜在新线索</h2>
+      <SourceRow source={lead.sources[0]} className="items-start">
+        <span className="min-w-0 flex-1 text-xs/[17px]">{lead.text}</span>
+      </SourceRow>
+      <Button className="self-start" disabled={mark.isPending} onClick={() => mark.mutate(
+        { id: lead.id, marked: !lead.marked }, { onError: (e) => toast(e.message) },
+      )}>
+        {lead.marked ? '取消待跟进' : '标记为待跟进'}
+      </Button>
+    </Card>
+  ))
 }
 
 const ROLE_LABEL: Record<PersonRole, string> = { decider: '拍板', agent: '代理', staff: '经办', self: '我' }

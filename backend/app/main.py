@@ -54,7 +54,22 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     store = Store(settings.database_path)
     calls = ModelCalls(store, settings, model)
     reviewer = Reviewer(materials, calls)
-    assistant = Assistant(materials, store, calls, reviewer)
+
+    def visitor_follow_up(visitor_id: str):
+        marked = store.changes(visitor_id, 'lead')
+        return dict(follow_up, leads=[dict(lead, marked=marked.get(lead['id'], lead['marked'])) for lead in follow_up['leads']])
+
+    def visitor_todos(visitor_id: str):
+        done = store.changes(visitor_id, 'todo')
+        return [
+            dict(group, items=[dict(item, done=done.get(item['id'], item['done'])) for item in group['items']])
+            for group in todos
+        ]
+
+    def progress(visitor_id: str):
+        return dict(todos=visitor_todos(visitor_id), leads=visitor_follow_up(visitor_id)['leads'])
+
+    assistant = Assistant(materials, store, calls, reviewer, progress)
 
     def require_project(project_id: str):
         if project_id != PROJECT_ID:
@@ -152,17 +167,12 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
     @api.get('/projects/{project_id}/follow-up')
     def get_follow_up(project_id: str, visitor_id: str = Depends(visitor)):
         require_project(project_id)
-        marked = store.changes(visitor_id, 'lead')
-        return dict(follow_up, leads=[dict(lead, marked=marked.get(lead['id'], lead['marked'])) for lead in follow_up['leads']])
+        return visitor_follow_up(visitor_id)
 
     @api.get('/projects/{project_id}/todos')
     def get_todos(project_id: str, visitor_id: str = Depends(visitor)):
         require_project(project_id)
-        done = store.changes(visitor_id, 'todo')
-        return [
-            dict(group, items=[dict(item, done=done.get(item['id'], item['done'])) for item in group['items']])
-            for group in todos
-        ]
+        return visitor_todos(visitor_id)
 
     @api.get('/projects/{project_id}/people')
     def get_people(project_id: str):
@@ -237,6 +247,12 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
         _, messages = store.thread(visitor_id)
         return {'messages': messages}
 
+    @api.delete('/projects/{project_id}/assistant/thread')
+    def clear_thread(project_id: str, visitor_id: str = Depends(visitor)):
+        require_project(project_id)
+        store.clear_thread(visitor_id)
+        return {'messages': []}
+
     @api.post('/projects/{project_id}/assistant/messages')
     def message(project_id: str, body: Question, visitor_id: str = Depends(visitor)):
         require_project(project_id)
@@ -247,6 +263,8 @@ def create_app(settings: Settings | None = None, model: ModelClient | None = Non
         raise HTTPException(404, '接口不存在')
 
     app.mount('/api', api)
+    # 飞书机器人复用同一套问答
+    app.state.assistant, app.state.store, app.state.materials = assistant, store, materials
     if (frontend_dir / 'assets').is_dir():
         app.mount('/assets', StaticFiles(directory=frontend_dir / 'assets'))
 
