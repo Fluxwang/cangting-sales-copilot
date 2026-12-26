@@ -9,11 +9,7 @@ import { TodoItem } from '../FollowUpPage'
 
 const OFF_WORK_HOUR = 17
 
-export function BoardTab({ projectId, restOpen, onToggleRest }: {
-  projectId: string
-  restOpen: boolean
-  onToggleRest: () => void
-}) {
+export function BoardTab({ projectId }: { projectId: string }) {
   const followUp = useFollowUp(projectId)
   const todos = useTodos(projectId)
   const people = usePeople(projectId)
@@ -21,7 +17,7 @@ export function BoardTab({ projectId, restOpen, onToggleRest }: {
   return (
     <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-3.5 py-3">
       <Query query={todos}>
-        {(groups) => <UrgentTodos groups={groups} projectId={projectId} restOpen={restOpen} onToggleRest={onToggleRest} />}
+        {(groups) => <UrgentTodos groups={groups} projectId={projectId} />}
       </Query>
       <ComposeEntry />
       <Query query={followUp}>{(data) => <Changes data={data} />}</Query>
@@ -32,12 +28,8 @@ export function BoardTab({ projectId, restOpen, onToggleRest }: {
   )
 }
 
-function UrgentTodos({ groups, projectId, restOpen, onToggleRest }: {
-  groups: TodoGroup[]
-  projectId: string
-  restOpen: boolean
-  onToggleRest: () => void
-}) {
+function UrgentTodos({ groups, projectId }: { groups: TodoGroup[]; projectId: string }) {
+  const [restOpen, setRestOpen] = useState(false)
   const project = useProjects().data?.find((p) => p.id === projectId)
   const urgent = groups.filter((g) => g.tone === 'warn').flatMap((g) => g.items)
   const rest = groups.filter((g) => g.tone !== 'warn')
@@ -59,7 +51,7 @@ function UrgentTodos({ groups, projectId, restOpen, onToggleRest }: {
         <button
           type="button"
           aria-expanded={restOpen}
-          onClick={onToggleRest}
+          onClick={() => setRestOpen((v) => !v)}
           className="flex w-full items-center justify-between gap-2 rounded-md bg-soft px-2.5 py-[7px] text-left text-[11px]/4 transition-[background-color,transform] duration-150 ease-smooth hover:bg-fill/80 active:scale-[0.99]"
         >
           <span className="text-mute">下周一 {OFF_WORK_HOUR}:00 前还有 {pending} 项 · 已自动勾销 {auto} 项</span>

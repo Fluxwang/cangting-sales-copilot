@@ -6,15 +6,9 @@ import { AssistantToggle } from './AssistantToggle'
 import { useOverlay } from './overlay'
 import { PendingReply } from './PendingReply'
 import { ClearThread } from './ClearThread'
+import { Shortcuts } from './Shortcuts'
 import { ThreadMessages } from './ThreadMessages'
 import { Button, cx, Query } from './ui'
-
-const SHORTCUTS = [
-  { label: '起草找闫姐重算话术', draft: 'pricing' },
-  { label: '核对周一样页红线', draft: 'sample' },
-  { label: '提醒贺旭上次诉求' },
-  { label: '对比 12/14 旧项目卡' },
-]
 
 export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCollapse }: {
   projectId: string
@@ -25,7 +19,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
 }) {
   const thread = useThread(projectId)
   const send = useSendMessage(projectId)
-  const { openDraft, hasActiveModal } = useOverlay()
+  const { hasActiveModal } = useOverlay()
   const [text, setText] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const didInitialScroll = useRef(false)
@@ -100,31 +94,22 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
             <AssistantToggle ref={collapseBtnRef} open onClick={onCollapse} />
           </header>
 
-          <div ref={list} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto border-l border-line p-4" aria-live="polite">
-            <Query query={thread}>
-              {({ messages }) => (
-                <>
-                  <section className="space-y-2 rounded-lg border border-line bg-soft p-3">
-                    <h3 className="font-bold text-sub">快捷指令</h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      {SHORTCUTS.map(({ label, draft }) => (
-                        <Button
-                          key={label}
-                          className="justify-start"
-                          disabled={!draft && send.isPending}
-                          onClick={() => draft ? openDraft(draft) : submit(label)}
-                        >
-                          {label}
-                        </Button>
-                      ))}
-                    </div>
-                  </section>
-                  <ThreadMessages messages={messages} pending={send.isPending} freshId={send.data?.messages.at(-1)?.id} />
-                  {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
-                </>
-              )}
-            </Query>
-            {send.isPending && <PendingReply question={send.variables} />}
+          <div ref={list} className="min-h-0 flex-1 overflow-y-auto border-l border-line p-4" aria-live="polite">
+            {/* 快捷任务跟在对话末尾；对话还短时贴在输入框上方 */}
+            <div className="flex min-h-full flex-col gap-3.5">
+              <Query query={thread}>
+                {({ messages }) => (
+                  <>
+                    <ThreadMessages messages={messages} pending={send.isPending} freshId={send.data?.messages.at(-1)?.id} />
+                    {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
+                  </>
+                )}
+              </Query>
+              {send.isPending && <PendingReply question={send.variables} />}
+              <div className="mt-auto">
+                <Shortcuts pending={send.isPending} onAsk={submit} />
+              </div>
+            </div>
           </div>
 
           <footer className="border-t border-l border-line px-3.5 pt-3 pb-3.5">

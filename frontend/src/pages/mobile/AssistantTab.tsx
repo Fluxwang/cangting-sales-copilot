@@ -5,23 +5,22 @@ import { useOverlay } from '../../components/overlay'
 import { PendingReply } from '../../components/PendingReply'
 import { Select } from '../../components/Select'
 import { ClearThread } from '../../components/ClearThread'
+import { Shortcuts } from '../../components/Shortcuts'
 import { ThreadMessages } from '../../components/ThreadMessages'
 import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
 import { prefersReducedMotion } from '../../lib/motion'
 import { timeParts } from '../../lib/time'
 import type { PersonRole, Recording } from '../../types/api'
 
-export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }: {
+export function AssistantTab({ projectId, active, onShowBoard }: {
   projectId: string
   active: boolean
   onShowBoard: () => void
-  onShowRestTodos: () => void
 }) {
   const project = useProjects().data?.find((p) => p.id === projectId)
   const thread = useThread(projectId)
   const recording = useRecording(projectId)
   const send = useSendMessage(projectId)
-  const { openDraft } = useOverlay()
   const [text, setText] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const didInitialScroll = useRef(false)
@@ -60,12 +59,6 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
     })
   }
 
-  const shortcuts = [
-    { label: '提醒贺旭红线', run: () => submit('和贺旭沟通要注意什么？'), disabled: send.isPending },
-    { label: '起草问研发话术', run: () => openDraft('rnd') },
-    { label: '看下周一待办', run: onShowRestTodos },
-  ]
-
   return (
     <div className={cx('min-h-0 flex-1 flex-col', active ? 'animate-tab-in flex' : 'hidden')}>
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
@@ -94,19 +87,7 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
           {send.isPending && (
             <PendingReply question={send.variables} assistantClass="border border-line bg-card" />
           )}
-          <div className="flex flex-wrap gap-1.5">
-            {shortcuts.map(({ label, run, disabled }) => (
-              <button
-                key={label}
-                type="button"
-                disabled={disabled}
-                onClick={run}
-                className="rounded-[5px] border border-line bg-card px-2 py-0.5 text-[11px]/4 font-medium transition-[background-color,border-color,transform] duration-150 ease-smooth hover:border-line-control hover:bg-soft active:scale-[0.96] disabled:opacity-50"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Shortcuts pending={send.isPending} onAsk={submit} />
         </div>
       </div>
 
