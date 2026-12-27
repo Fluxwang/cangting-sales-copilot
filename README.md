@@ -1,6 +1,6 @@
 <div align="center">
   <img src="frontend/src/assets/favicon.svg" width="72" alt="澜析标志" />
-  <h1>澜析 · AI 销售副驾</h1>
+  <h1>澜析 · AI 销售 Copilot</h1>
   <p><b>消息发出去之前，先想清楚最后是谁在看。</b></p>
   <p>
     <a href="https://lanxi.fluxwang.com"><b>在线体验</b></a> ·

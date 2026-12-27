@@ -1,7 +1,7 @@
 [project]
 name = "lanxi-backend"
 version = "0.1.0"
-description = "澜析 · AI 销售副驾后端"
+description = "澜析 · AI 销售 Copilot 后端"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi",
