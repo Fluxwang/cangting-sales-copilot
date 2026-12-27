@@ -3,9 +3,9 @@ import type { SourceRef } from '../types/api'
 import { useOverlay } from './overlay'
 import { cx } from './ui'
 
-const ID = String.raw`(?:wx|memo|card|rec\d+)-[\w-]+`
-/** 正文里的 **加粗** 和 [wx-1349]，后者也可能写成【】或一个括号里放多个编号 */
-const TOKEN = new RegExp(String.raw`(\*\*[^*\n]+\*\*|[\[【]\s*${ID}(?:\s*[,，、;；]\s*${ID})*\s*[\]】])`)
+const ID = String.raw`(?:wx|memo|card|product|rec\d+)-[\w-]+`
+/** 正文里的 **加粗**、[图片] 和 [wx-1349]，后者也可能写成【】或一个括号里放多个编号 */
+const TOKEN = new RegExp(String.raw`(\*\*[^*\n]+\*\*|[\[【]\s*(?:图片|${ID})(?:\s*[,，、;；]\s*(?:图片|${ID}))*\s*[\]】])`)
 /** 行首的列点符号；捕获组是序号。点号后面不能接数字，避免把“6.8 万”当成序号 */
 const BULLET = /^\s*(?:[-•*]\s+|(\d+)(?:[.．](?!\d)|[、)）])\s*)/
 
@@ -25,7 +25,12 @@ export function AnswerText({ text, sources }: { text: string; sources: SourceRef
     if (part.startsWith('**')) return <strong key={index}>{render(part.slice(2, -2))}</strong>
     // 资料里不存在的编号直接去掉，不把内部编号露给用户
     const found = (part.match(new RegExp(ID, 'g')) ?? []).flatMap((id) => byId.get(id) ?? [])
-    return <span key={index}>{found.map(marker)}</span>
+    return (
+      <span key={index}>
+        {part.includes('图片') && <span className="ml-0.5 rounded bg-fill px-1 text-[10px] text-sub">图片</span>}
+        {found.map(marker)}
+      </span>
+    )
   })
 
   const lines = text.split('\n').filter((line) => line.trim()).map((line, index) => {

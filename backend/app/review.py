@@ -87,7 +87,7 @@ class Reviewer:
         applicable = {} if route == 'to_hexu' else {rule.id: rule for rule in RULES}
         routing_reminder = None
         for reminder in REMINDERS:
-            if reminder.id == 'old_price' or (route != 'to_hexu' and reminder.id in ('sample', 'brand')):
+            if reminder.id in ('old_price', 'jump') or (route != 'to_hexu' and reminder.id in ('sample', 'brand')):
                 applicable[reminder.id] = reminder
             if route == 'direct_yuan' and reminder.id == 'direct':
                 opening = re.match(r'[^。！？\n]+[。！？]?', text.lstrip())
@@ -147,11 +147,22 @@ class Reviewer:
                 if identity in seen:
                     continue
                 seen.add(identity)
-                issues.append(self.issue(
+                found = self.issue(
                     rule, candidate.quote, start, candidate.reason,
                     level='block' if rule.basis == 'red_line' else 'reminder',
                     basis=rule.basis, replacement=candidate.replacement,
-                ))
+                )
+                # 关键词已拦下同一处时只留一条：模型给了去掉关键词的改法就用它的，否则保留关键词那条
+                same = [item for item in issues if item in keywords and item['ruleId'] == rule.id
+                        and item['start'] < found['end'] and found['start'] < item['end']]
+                if same:
+                    covers = all(found['start'] <= item['start'] and item['end'] <= found['end'] for item in same)
+                    fixed = candidate.replacement is not None and not re.search(
+                        KEYWORDS[rule.id], candidate.replacement, re.IGNORECASE)
+                    if not (covers and fixed):
+                        continue
+                    issues = [item for item in issues if item not in same]
+                issues.append(found)
 
             if not invalid:
                 if routing_reminder:

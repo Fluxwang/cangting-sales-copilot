@@ -1,74 +1,54 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAssignSpeaker, useConfirmSpeakers, useProjects, useRecording, useSendMessage, useThread } from '../../api/hooks'
 import { Icon } from '../../components/icons'
 import { useOverlay } from '../../components/overlay'
+import { ImageButton, ImagePreview } from '../../components/ImageAttach'
 import { PendingReply } from '../../components/PendingReply'
 import { Select } from '../../components/Select'
 import { ClearThread } from '../../components/ClearThread'
+import { Shortcuts } from '../../components/Shortcuts'
 import { ThreadMessages } from '../../components/ThreadMessages'
 import { Button, Card, cx, PersonChip, Query } from '../../components/ui'
-import { prefersReducedMotion } from '../../lib/motion'
 import { timeParts } from '../../lib/time'
+import { useImageAttachment } from '../../lib/useImageAttachment'
+import { useThreadScroll } from '../../lib/useThreadScroll'
 import type { PersonRole, Recording } from '../../types/api'
 
-export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }: {
+export function AssistantTab({ projectId, active, onShowBoard }: {
   projectId: string
   active: boolean
   onShowBoard: () => void
-  onShowRestTodos: () => void
 }) {
   const project = useProjects().data?.find((p) => p.id === projectId)
   const thread = useThread(projectId)
   const recording = useRecording(projectId)
   const send = useSendMessage(projectId)
-  const { openDraft } = useOverlay()
   const [text, setText] = useState('')
-  const list = useRef<HTMLDivElement>(null)
-  const didInitialScroll = useRef(false)
-  const prevActive = useRef(active)
-  const count = thread.data?.messages.length
+  const attachment = useImageAttachment()
+  const { listRef, scrollTargetRef } = useThreadScroll(active, thread.data?.messages, send.isPending)
+  const canAsk = thread.data !== undefined && !send.isPending
   const asOf = project && timeParts(project.materialsAsOf)
 
-  // 有对话时停在最新一条；还没有对话时保持在顶部的说话人确认卡
-  useEffect(() => {
-    if (!active || !list.current) {
-      prevActive.current = active
-      return
-    }
-    const openingNow = !prevActive.current
-    prevActive.current = active
-    const smooth = didInitialScroll.current && !openingNow && !prefersReducedMotion()
-    if (count || send.isPending) {
-      list.current.scrollTo({
-        top: list.current.scrollHeight,
-        behavior: smooth ? 'smooth' : 'auto',
-      })
-      if (count !== undefined) didInitialScroll.current = true
-    } else if (count === 0) {
-      didInitialScroll.current = true
-    }
-  }, [active, count, send.isPending])
-
   const submit = (value: string, fromInput = false) => {
-    if (!value.trim() || send.isPending) return
+    const image = fromInput ? attachment.image : undefined
+    if ((!value.trim() && !image) || !canAsk) return
     // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
-    if (fromInput) setText('')
-    send.mutate(value.trim(), {
+    if (fromInput) {
+      setText('')
+      attachment.set()
+    }
+    send.mutate({ text: value.trim(), image }, {
       onError: () => {
-        if (fromInput) setText((current) => current || value)
+        if (!fromInput) return
+        setText((current) => current || value)
+        attachment.restore(image)
       },
     })
   }
 
-  const shortcuts = [
-    { label: '提醒贺旭红线', run: () => submit('和贺旭沟通要注意什么？'), disabled: send.isPending },
-    { label: '起草问研发话术', run: () => openDraft('rnd') },
-    { label: '看下周一待办', run: onShowRestTodos },
-  ]
-
   return (
     <div className={cx('min-h-0 flex-1 flex-col', active ? 'animate-tab-in flex' : 'hidden')}>
-      <div ref={list} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
+      <div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-3.5 py-3">
           {asOf && (
             <p className="text-center text-[11px]/4 text-mute">
@@ -86,36 +66,33 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
                   pending={send.isPending}
                   freshId={send.data?.messages.at(-1)?.id}
                   assistantClass="border border-line bg-card"
+                  scrollTargetRef={scrollTargetRef}
                 />
                 {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
               </>
             )}
           </Query>
           {send.isPending && (
-            <PendingReply question={send.variables} assistantClass="border border-line bg-card" />
+            <PendingReply
+              question={send.variables}
+              assistantClass="border border-line bg-card"
+              scrollTargetRef={scrollTargetRef}
+            />
           )}
-          <div className="flex flex-wrap gap-1.5">
-            {shortcuts.map(({ label, run, disabled }) => (
-              <button
-                key={label}
-                type="button"
-                disabled={disabled}
-                onClick={run}
-                className="rounded-[5px] border border-line bg-card px-2 py-0.5 text-[11px]/4 font-medium transition-[background-color,border-color,transform] duration-150 ease-smooth hover:border-line-control hover:bg-soft active:scale-[0.96] disabled:opacity-50"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Shortcuts askDisabled={!canAsk} onAsk={submit} />
         </div>
       </div>
 
       <footer className="shrink-0 border-t border-line bg-card px-3 py-2">
         {send.error && <p role="alert" className="mx-auto mb-1.5 max-w-[560px] text-danger">{send.error.message}</p>}
+        <div className="mx-auto max-w-[560px]">
+          <ImagePreview attachment={attachment} className="mt-1 mb-2" />
+        </div>
         <form
           className="mx-auto flex max-w-[560px] items-center gap-2"
           onSubmit={(e) => { e.preventDefault(); submit(text, true) }}
         >
+          <ImageButton attachment={attachment} disabled={send.isPending} className="-mr-1" />
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -124,7 +101,7 @@ export function AssistantTab({ projectId, active, onShowBoard, onShowRestTodos }
             enterKeyHint="send"
             className="h-8 min-w-0 flex-1 rounded-2xl border border-transparent bg-fill px-3 pb-0.5 text-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-mute focus:border-brand focus:ring-2 focus:ring-brand-soft"
           />
-          <Button type="submit" variant="primary" size="md" className="h-8" disabled={send.isPending || !text.trim()}>发送</Button>
+          <Button type="submit" variant="primary" size="md" className="h-8" disabled={!canAsk || (!text.trim() && !attachment.image)}>发送</Button>
         </form>
       </footer>
     </div>

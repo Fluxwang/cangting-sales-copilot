@@ -4,6 +4,7 @@ import { useMe, useProjects, useResetDemo } from '../api/hooks'
 import { useSlidingIndicator } from '../lib/motion'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { MobileShell } from '../pages/mobile/MobileShell'
+import { BrandMark } from './BrandMark'
 import { AssistantSidebar } from './AssistantSidebar'
 import { AssistantToggle } from './AssistantToggle'
 import { OverlayProvider, useOverlay } from './overlay'
@@ -114,7 +115,7 @@ function Header({ projectId, assistantOpen, expandBtnRef, onExpandAssistant }: {
     <header className="@container/header flex h-14 shrink-0 items-center justify-between gap-3 bg-chrome pr-5 pl-6">
       <div className="flex h-full min-w-0 items-center gap-3.5 @[1060px]/header:gap-5">
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <span className="size-6 rounded-md bg-chrome-accent" />
+          <BrandMark onDark className="size-6" />
           <span className="text-[15px] font-bold text-chrome-text">澜析</span>
         </div>
         <span className="h-[18px] w-px shrink-0 bg-chrome-raised" />

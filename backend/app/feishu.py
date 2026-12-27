@@ -6,11 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import re
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from fastapi import HTTPException
 
-from .assistant import DraftRequest, Question
+from .assistant import DraftRequest
+from .images import read_image
 from .main import create_app
 from .review import CheckRequest
 from .settings import Settings
@@ -22,8 +23,9 @@ USAGE = '''把关和起草要写明去向，三选一：经贺旭（贺旭转给
 把关 经贺旭：要发的正文
 起草 给贺旭：这次要沟通什么'''
 HELP = f'''直接发文字提问，例如“和袁工沟通有哪些红线？”“还有哪些待办？”。
+也可以发一张图片，例如微信截图，再接着提问。
 {USAGE}
-发“{CLEAR}”重新开始。目前不支持文件、图片和语音。'''
+发“{CLEAR}”重新开始。目前不支持文件和语音。'''
 COMMAND = re.compile(r'(把关|起草)(?=$|\s|[:：]|经贺旭|给袁工|给贺旭)(.*)', re.DOTALL)
 ARGUMENTS = re.compile(r'\s*(经贺旭|给袁工|给贺旭)\s*[:：](.*)', re.DOTALL)
 ROUTE_WORDS = {
@@ -33,7 +35,7 @@ ROUTE_WORDS = {
 }
 LEVELS = {'block': '拦截', 'reminder': '提醒', 'confirm': '待人工确认'}
 BASES = {'red_line': '红线', 'commitment': '林可的承诺', 'inference': '推断', 'keyword': '关键词'}
-ID = r'(?:wx|memo|card|rec\d+)-[\w-]+'
+ID = r'(?:wx|memo|card|product|rec\d+)-[\w-]+'
 CITATION = re.compile(rf'[\[【]\s*{ID}(?:\s*[,，、;；]\s*{ID})*\s*[\]】]')
 
 
@@ -74,19 +76,23 @@ class Bot:
         self.materials = state.materials
         self.store.initialize()
 
-    def reply(self, open_id: str, text: str) -> Reply:
-        if not text:
+    def reply(self, open_id: str, chat_id: str, text: str, image: bytes | None = None) -> Reply:
+        if not text and image is None:
             return Reply(HELP)
         visitor_id = f'feishu:{open_id}'
-        self.store.ensure_visitor(visitor_id)
-        if text == CLEAR:
-            self.store.clear_thread(visitor_id)
-            return Reply('对话已清空')
-        command = COMMAND.fullmatch(text)
+        # 旧历史按发送者混存，保留发送者额度，为每个聊天单独存储对话和图片。
+        thread_id = f'{visitor_id}:{chat_id}'
         try:
+            self.store.ensure_visitor(visitor_id)
+            command = COMMAND.fullmatch(text) if image is None else None
             if command:
                 return self.outbound(visitor_id, *command.groups())
-            answer = self.assistant.ask(visitor_id, Question(text=text))['messages'][-1]
+            picture = read_image(image) if image is not None else None
+            self.store.ensure_visitor(thread_id)
+            if text == CLEAR and picture is None:
+                self.store.clear_thread(thread_id)
+                return Reply('对话已清空')
+            answer = self.assistant.ask(visitor_id, text, picture, thread_id=thread_id)['messages'][-1]
         except HTTPException as error:
             return Reply(str(error.detail))
         except Exception:
@@ -136,7 +142,8 @@ class Bot:
         lines = []
         for line_id, index in numbers.items():
             source = self.materials.source(line_id, assignments)
-            lines.append(f"[{index}] {source['speaker']} {source['time']}：{source['quote']}")
+            speaker = f"{source['speaker']} {source['time']}".rstrip()
+            lines.append(f"[{index}] {speaker}：{source['quote']}")
         return lines
 
     def render(self, visitor_id: str, answer: dict) -> Reply:
@@ -155,10 +162,41 @@ class Bot:
         return Reply(body, self.quotes(visitor_id, numbers))
 
 
+def parse_message(message_type: str, content: str) -> tuple[str, str | None]:
+    """取出文字和第一张图片的 image_key；图文混排是富文本消息。"""
+    data = json.loads(content)
+    if message_type == 'image':
+        return '', data['image_key']
+    if message_type == 'text':
+        # 群里 @机器人 时正文带占位符
+        return re.sub(r'@_user_\d+', '', data['text']).strip(), None
+    if message_type == 'post':
+        rows = data.get('content', [])
+        lines = [''.join(item.get('text', '') for item in row if item['tag'] in ('text', 'a')) for row in rows]
+        images = [item['image_key'] for row in rows for item in row if item['tag'] == 'img']
+        text = '\n'.join(filter(None, [data.get('title', ''), *lines]))
+        return text.strip(), images[0] if images else None
+    return '', None
+
+
+def handle_message(bot: Bot, message_id: str, open_id: str, chat_id: str, message_type: str, content: str,
+                   download: Callable[[str, str], bytes | None]) -> Reply:
+    text, image_key = parse_message(message_type, content)
+    image = None
+    if image_key is not None:
+        try:
+            image = download(message_id, image_key)
+        except Exception:
+            log.exception('下载图片失败')
+        if image is None:
+            return Reply('图片下载失败，请重试或改用文字描述')
+    return bot.reply(open_id, chat_id, text, image)
+
+
 def main():
     import lark_oapi as lark
     from lark_oapi.api.im.v1 import (
-        CreateMessageReactionRequest, CreateMessageReactionRequestBody, Emoji,
+        CreateMessageReactionRequest, CreateMessageReactionRequestBody, Emoji, GetMessageResourceRequest,
         ReplyMessageRequest, ReplyMessageRequestBody,
     )
 
@@ -205,24 +243,31 @@ def main():
         except Exception:
             log.exception('添加表情失败')
 
-    def handle(message_id: str, open_id: str, message_type: str, content: str):
+    def download(message_id: str, image_key: str) -> bytes | None:
+        request = GetMessageResourceRequest.builder().message_id(message_id).file_key(image_key).type('image').build()
+        response = client.im.v1.message_resource.get(request)
+        if not response.success():
+            log.error('下载图片失败：%s %s', response.code, response.msg)
+            return None
+        return response.file.read()
+
+    def handle(message_id: str, open_id: str, chat_id: str, message_type: str, content: str):
         try:
-            text = ''
-            if message_type == 'text':
-                # 群里 @机器人 时正文带占位符
-                text = re.sub(r'@_user_\d+', '', json.loads(content)['text']).strip()
-            send_reply(message_id, bot.reply(open_id, text))
+            send_reply(message_id, handle_message(bot, message_id, open_id, chat_id, message_type, content, download))
         except Exception:
             log.exception('处理飞书消息失败')
 
     def on_message(data):
         message = data.event.message
+        open_id = data.event.sender.sender_id.open_id
+        if not open_id or not message.chat_id:
+            log.warning('飞书消息缺少发送者或聊天标识')
+            return
         if message.message_id in seen:
             return
         seen.add(message.message_id)
         reactor.submit(acknowledge, message.message_id)
-        worker.submit(handle, message.message_id, data.event.sender.sender_id.open_id,
-                      message.message_type, message.content)
+        worker.submit(handle, message.message_id, open_id, message.chat_id, message.message_type, message.content)
 
     handler = lark.EventDispatcherHandler.builder('', '').register_p2_im_message_receive_v1(on_message).build()
     lark.ws.Client(settings.feishu_app_id, secret, event_handler=handler, log_level=lark.LogLevel.INFO).start()

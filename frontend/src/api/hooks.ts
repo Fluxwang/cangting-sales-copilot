@@ -17,6 +17,7 @@ export const useMaterials = (pid: string) => useGet<T.MaterialSummary[]>(`${proj
 export const useRecording = (pid: string) => useGet<T.Recording>(`${project(pid)}/materials/recording`)
 export const useWechat = (pid: string) => useGet<T.WechatLog>(`${project(pid)}/materials/wechat`)
 export const useMemoNote = (pid: string) => useGet<T.Memo>(`${project(pid)}/materials/memo`)
+export const useProductNote = (pid: string) => useGet<T.Memo>(`${project(pid)}/materials/product`)
 export const useProjectCard = (pid: string) => useGet<T.ProjectCard>(`${project(pid)}/materials/card`)
 export const useSource = (id: string) => useGet<T.SourceDetail>(`/sources/${encodeURIComponent(id)}`)
 export const useDraft = (id: string) => useGet<T.Draft>(`/drafts/${encodeURIComponent(id)}`)
@@ -54,8 +55,8 @@ export const useConfirmSpeakers = (pid: string) =>
 export function useSendMessage(pid: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (text: string) =>
-      request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, { text }),
+    mutationFn: (question: T.AskInput) =>
+      request<{ messages: T.AssistantMessage[] }>('POST', `${project(pid)}/assistant/messages`, question),
     onSuccess: ({ messages }) => client.setQueryData<T.AssistantThread>(
       [`${project(pid)}/assistant/thread`],
       (thread) => thread && { messages: [...thread.messages, ...messages] },

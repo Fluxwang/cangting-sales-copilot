@@ -6,9 +6,10 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .curated import RULES
+from .images import Image
 from .materials import Materials
 from .model import ModelCalls
-from .prompts import ANSWER, DRAFT
+from .prompts import ANSWER, DRAFT, IMAGE
 from .review import CheckRequest, ROUTES, Route, Reviewer, validate_text
 from .store import Store
 
@@ -20,6 +21,8 @@ class DraftRequest(BaseModel):
 
 class Question(BaseModel):
     text: str
+    # data URL；只发图不写字时按默认问题回答
+    image: str | None = None
 
 
 class DraftText(BaseModel):
@@ -33,6 +36,16 @@ class Answer(BaseModel):
 
     answer: str
     sourceIds: list[str]
+
+
+class ImageAnswer(Answer):
+    imageText: str
+
+
+IMAGE_QUESTION = '这张图里有什么和这次拜访有关的内容？需要我做什么？'
+# 提示词格式示例里的占位字样，模型偶尔会抄成 [原话编号] 或 [原话编号 wx-1349]
+PLACEHOLDER = re.compile(r'[\[【]\s*原话编号\s*[\]】]|(?<=[\[【])\s*原话编号[\s:：]*')
+IMAGE_MARK = re.compile(r'[\[【]\s*图片\s*[\]】]')
 
 
 class Assistant:
@@ -76,9 +89,13 @@ class Assistant:
                 raise HTTPException(503, '起草内容与最终读者要求冲突，请调整沟通目的后重试')
         return {'text': draft_text, 'check': check.to_api()}
 
-    def ask(self, visitor_id: str, question: Question):
-        validate_text(question.text, self.calls.settings.max_content_length, '问题')
-        revision, history = self.store.thread(visitor_id)
+    def ask(self, visitor_id: str, text: str, image: Image | None = None, *, thread_id: str | None = None):
+        thread_owner = thread_id if thread_id is not None else visitor_id
+        asked = text.strip() or (IMAGE_QUESTION if image else '')
+        validate_text(asked, self.calls.settings.max_content_length, '问题')
+        revision, history = self.store.thread(thread_owner)
+        recent = history[-20:]
+        has_image = image is not None or any(message.get('imageText') for message in recent)
         assignments = self.store.changes(visitor_id, 'speaker')
         # 提出人从原话推出，跟随访客修正过的说话人
         red_lines = [dict(
@@ -87,23 +104,34 @@ class Assistant:
         ) for rule in RULES]
         try:
             answer = self.calls.complete(
-                visitor_id, 'grounded_answer', ANSWER,
+                visitor_id, 'grounded_answer', f'{ANSWER}\n\n{IMAGE}' if has_image else ANSWER,
                 dict(
-                    question=question.text, history=history[-20:], materials=self.context(visitor_id),
+                    question=asked, history=recent, materials=self.context(visitor_id),
                     redLines=red_lines, **self.progress(visitor_id),
                 ),
-                Answer,
+                ImageAnswer if image else Answer,
+                image.data_url() if image else None,
             )
         except ValidationError as error:
             raise HTTPException(503, 'AI 回答格式有误，请重试') from error
-        text = answer.answer.strip()
+        text = PLACEHOLDER.sub('', answer.answer).strip()
         # 正文里引用了却漏列的编号也要带上出处，界面才点得开
         inline = [line_id for group in re.findall(r'[\[【]([^\]】]*)[\]】]', text) for line_id in re.split(r'[\s,，、;；]+', group)]
         valid = dict.fromkeys(line_id for line_id in [*answer.sourceIds, *inline] if line_id in self.materials.locations)
         sources = [self.materials.reference(line_id) for line_id in valid] if text else []
-        added = [
-            dict(id=uuid4().hex, role='user', text=question.text, sources=[]),
-            dict(id=uuid4().hex, role='assistant', text=text if sources else '资料中没有找到依据', sources=sources),
-        ]
-        self.store.save_thread(visitor_id, revision, history + added)
+        # 图片不在原始资料里，没有原话编号；附了图，或引用了之前的图，也算有依据
+        uses_image = bool(text) and (image is not None or (has_image and bool(IMAGE_MARK.search(text))))
+        asking = dict(id=uuid4().hex, role='user', text=asked, sources=[])
+        reply = dict(id=uuid4().hex, role='assistant', sources=sources,
+                     text=text if sources or uses_image else '资料中没有找到依据')
+        if uses_image:
+            reply['usesImage'] = True
+        saved = None
+        if image:
+            asking['imageId'] = uuid4().hex
+            saved = asking['imageId'], image
+            # 之后的追问看不到原图，靠这段识别结果回答
+            reply['imageText'] = answer.imageText.strip()[:4000]
+        added = [asking, reply]
+        self.store.save_thread(thread_owner, revision, history + added, saved)
         return {'messages': added}

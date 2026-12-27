@@ -3,7 +3,7 @@ import { AppLayout } from './components/AppLayout'
 import { FollowUpPage } from './pages/FollowUpPage'
 import { CardView } from './pages/materials/CardView'
 import { MaterialsPage } from './pages/materials/MaterialsPage'
-import { MemoView } from './pages/materials/MemoView'
+import { MemoView, ProductView } from './pages/materials/MemoView'
 import { RecordingView } from './pages/materials/RecordingView'
 import { WechatView } from './pages/materials/WechatView'
 import { PeoplePage } from './pages/PeoplePage'
@@ -27,6 +27,7 @@ export const router = createBrowserRouter([
           { path: 'wechat', Component: WechatView },
           { path: 'memo', Component: MemoView },
           { path: 'card', Component: CardView },
+          { path: 'product', Component: ProductView },
         ],
       },
     ],

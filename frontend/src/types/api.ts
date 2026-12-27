@@ -188,7 +188,7 @@ export interface PeopleBoard {
 
 // ---------- 项目资料 ----------
 
-export type MaterialCategory = 'recording' | 'wechat' | 'memo' | 'card'
+export type MaterialCategory = 'recording' | 'wechat' | 'memo' | 'card' | 'product'
 
 export interface MaterialSummary {
   category: MaterialCategory
@@ -252,6 +252,7 @@ export interface WechatLog {
   messages: ChatLine[]
 }
 
+/** 手机便签和产品说明共用：标题加逐条文字 */
 export interface Memo {
   title: string
   originalUrl: string | null
@@ -275,6 +276,18 @@ export interface AssistantMessage {
   role: 'user' | 'assistant'
   text: string
   sources: SourceRef[]
+  /** 提问附带的图片，用于 GET /assistant/images/{id} */
+  imageId?: string
+  /** 回答参考了上传的图片。图片不在原始资料里，没有原话编号 */
+  usesImage?: boolean
+  /** 模型从图片里识别出的内容，供核对 */
+  imageText?: string
+}
+
+export interface AskInput {
+  text: string
+  /** data URL */
+  image?: string
 }
 
 export interface AssistantThread {

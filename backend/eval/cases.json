@@ -13,5 +13,8 @@
   {"id":"sample-label","route":"via_hexu","text":"贺工，请转袁工查看这一页用其他场景做的样页。","blocks":[],"reminders":["sample"]},
   {"id":"direct-channel","route":"direct_yuan","text":"袁工您好，望桐桥 7 号墩的索引样例请您过目。","blocks":[],"reminders":["direct"]},
   {"id":"recognizable-brand","route":"via_hexu","text":"贺工，请转袁工过目，这份样例由汐眼拍摄。","blocks":[],"reminders":["brand"]},
-  {"id":"outdated-price","route":"to_hexu","text":"贺工，望桐桥单桥巡查就按之前的 6.8 万元定了。","blocks":[],"reminders":["old_price"]}
+  {"id":"outdated-price","route":"to_hexu","text":"贺工，望桐桥单桥巡查就按之前的 6.8 万元定了。","blocks":[],"reminders":["old_price"]},
+  {"id":"purchase-aside","route":"via_hexu","text":"样页周一五点前发您，请转给袁工。机器配置和价格我按沅砺抬头单独整理，不放在给袁工的样页里。","blocks":["purchase"]},
+  {"id":"jump-promise","route":"via_hexu","text":"贺工，请转袁工：样例目录里点一下照片，就能直接跳到原视频对应的那几秒。","blocks":[],"reminders":["jump"]},
+  {"id":"jump-lookup","route":"via_hexu","text":"贺工，请转袁工：样例目录列出原始文件名和视频时间点，可以对照着找到画面。","blocks":[]}
 ]

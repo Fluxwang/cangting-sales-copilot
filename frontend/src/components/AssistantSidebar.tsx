@@ -1,20 +1,16 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { useSendMessage, useThread } from '../api/hooks'
 import sparkleIcon from '../assets/sparkle-chrome.svg'
-import { prefersReducedMotion } from '../lib/motion'
+import { useImageAttachment } from '../lib/useImageAttachment'
+import { useThreadScroll } from '../lib/useThreadScroll'
 import { AssistantToggle } from './AssistantToggle'
 import { useOverlay } from './overlay'
+import { ImageButton, ImagePreview } from './ImageAttach'
 import { PendingReply } from './PendingReply'
 import { ClearThread } from './ClearThread'
+import { Shortcuts } from './Shortcuts'
 import { ThreadMessages } from './ThreadMessages'
 import { Button, cx, Query } from './ui'
-
-const SHORTCUTS = [
-  { label: '起草找闫姐重算话术', draft: 'pricing' },
-  { label: '核对周一样页红线', draft: 'sample' },
-  { label: '提醒贺旭上次诉求' },
-  { label: '对比 12/14 旧项目卡' },
-]
 
 export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCollapse }: {
   projectId: string
@@ -25,29 +21,11 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
 }) {
   const thread = useThread(projectId)
   const send = useSendMessage(projectId)
-  const { openDraft, hasActiveModal } = useOverlay()
+  const { hasActiveModal } = useOverlay()
   const [text, setText] = useState('')
-  const list = useRef<HTMLDivElement>(null)
-  const didInitialScroll = useRef(false)
-  const prevOpen = useRef(open)
-  const count = thread.data?.messages.length
-
-  useEffect(() => {
-    if (!open || !list.current) {
-      prevOpen.current = open
-      return
-    }
-    const openingNow = !prevOpen.current
-    prevOpen.current = open
-    const smooth = didInitialScroll.current && !openingNow && !prefersReducedMotion()
-    if (count !== undefined || send.isPending) {
-      list.current.scrollTo({
-        top: list.current.scrollHeight,
-        behavior: smooth ? 'smooth' : 'auto',
-      })
-      if (count !== undefined) didInitialScroll.current = true
-    }
-  }, [count, open, send.isPending])
+  const attachment = useImageAttachment()
+  const { listRef, scrollTargetRef } = useThreadScroll(open, thread.data?.messages, send.isPending)
+  const canAsk = thread.data !== undefined && !send.isPending
 
   useEffect(() => {
     if (docked || !open || hasActiveModal) return
@@ -59,12 +37,18 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
   }, [docked, open, hasActiveModal, onCollapse])
 
   const submit = (value: string, fromInput = false) => {
-    if (!value.trim() || send.isPending) return
+    const image = fromInput ? attachment.image : undefined
+    if ((!value.trim() && !image) || !canAsk) return
     // 发出即清空；失败时放回来方便重发，期间已经输入了新内容就不覆盖
-    if (fromInput) setText('')
-    send.mutate(value.trim(), {
+    if (fromInput) {
+      setText('')
+      attachment.set()
+    }
+    send.mutate({ text: value.trim(), image }, {
       onError: () => {
-        if (fromInput) setText((current) => current || value)
+        if (!fromInput) return
+        setText((current) => current || value)
+        attachment.restore(image)
       },
     })
   }
@@ -100,31 +84,27 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
             <AssistantToggle ref={collapseBtnRef} open onClick={onCollapse} />
           </header>
 
-          <div ref={list} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto border-l border-line p-4" aria-live="polite">
-            <Query query={thread}>
-              {({ messages }) => (
-                <>
-                  <section className="space-y-2 rounded-lg border border-line bg-soft p-3">
-                    <h3 className="font-bold text-sub">快捷指令</h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      {SHORTCUTS.map(({ label, draft }) => (
-                        <Button
-                          key={label}
-                          className="justify-start"
-                          disabled={!draft && send.isPending}
-                          onClick={() => draft ? openDraft(draft) : submit(label)}
-                        >
-                          {label}
-                        </Button>
-                      ))}
-                    </div>
-                  </section>
-                  <ThreadMessages messages={messages} pending={send.isPending} freshId={send.data?.messages.at(-1)?.id} />
-                  {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
-                </>
-              )}
-            </Query>
-            {send.isPending && <PendingReply question={send.variables} />}
+          <div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto border-l border-line p-4" aria-live="polite">
+            {/* 快捷任务跟在对话末尾；对话还短时贴在输入框上方 */}
+            <div className="flex min-h-full flex-col gap-3.5">
+              <Query query={thread}>
+                {({ messages }) => (
+                  <>
+                    <ThreadMessages
+                      messages={messages}
+                      pending={send.isPending}
+                      freshId={send.data?.messages.at(-1)?.id}
+                      scrollTargetRef={scrollTargetRef}
+                    />
+                    {messages.length > 0 && <ClearThread projectId={projectId} disabled={send.isPending} onCleared={send.reset} />}
+                  </>
+                )}
+              </Query>
+              {send.isPending && <PendingReply question={send.variables} scrollTargetRef={scrollTargetRef} />}
+              <div className="mt-auto">
+                <Shortcuts askDisabled={!canAsk} onAsk={submit} />
+              </div>
+            </div>
           </div>
 
           <footer className="border-t border-l border-line px-3.5 pt-3 pb-3.5">
@@ -133,6 +113,7 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
               className="rounded-lg border border-line-strong px-3 py-2.5 transition-[border-color,box-shadow] duration-150 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand-soft"
               onSubmit={(e) => { e.preventDefault(); submit(text, true) }}
             >
+              <ImagePreview attachment={attachment} className="mb-2.5" />
               <textarea
                 rows={1}
                 value={text}
@@ -145,10 +126,18 @@ export function AssistantSidebar({ projectId, open, docked, collapseBtnRef, onCo
                     e.currentTarget.form?.requestSubmit()
                   }
                 }}
+                onPaste={(e) => {
+                  // 微信、系统截图可以直接粘贴
+                  const file = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'))
+                  if (!file) return
+                  e.preventDefault()
+                  void attachment.pick(file)
+                }}
                 className="field-sizing-content mb-2.5 block max-h-32 w-full resize-none outline-none placeholder:text-mute"
               />
-              <div className="flex justify-end">
-                <Button type="submit" variant="primary" disabled={send.isPending || !text.trim()}>发送</Button>
+              <div className="flex items-center justify-between">
+                <ImageButton attachment={attachment} disabled={send.isPending} className="-ml-1.5" />
+                <Button type="submit" variant="primary" disabled={!canAsk || (!text.trim() && !attachment.image)}>发送</Button>
               </div>
             </form>
           </footer>

@@ -10,6 +10,7 @@ const LABELS: Record<MaterialCategory, { icon: IconName; label: string }> = {
   wechat: { icon: 'chat', label: '微信记录' },
   memo: { icon: 'note', label: '手机便签' },
   card: { icon: 'folder', label: '原项目卡' },
+  product: { icon: 'file', label: '产品说明' },
 }
 
 export function MaterialsPage() {

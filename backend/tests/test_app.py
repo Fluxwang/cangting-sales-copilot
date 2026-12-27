@@ -20,7 +20,7 @@ def test_serves_frontend_and_api_on_one_address(tmp_path):
         assert client.get('/api/me').json() == {'name': '林可', 'role': '销售'}
         assert client.get('/api/projects').json() == [{
             'id': 'beihui-bridge', 'name': '北洄河桥梁巡查', 'peopleCount': 3,
-            'materialCount': 4, 'materialsAsOf': '2026-12-18T14:09:00+08:00',
+            'materialCount': 5, 'materialsAsOf': '2026-12-18T14:09:00+08:00',
         }]
         for method in ('GET', 'POST'):
             missing = client.request(method, '/api/missing')
