@@ -29,52 +29,82 @@
 
 ## 功能演示
 
-录屏使用真实模型，AI 等待的部分加速播放，实际需要几秒到十几秒。
+录屏使用真实模型，AI 等待的部分加速播放，实际需要几秒到十几秒。点图可以看大图。
 
-### 1. 同一句话，换个读者再检查
+### 网页和手机
 
-报价发给贺旭没问题；文字不变，改成「经贺旭转给袁工」就会被拦下。
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>1. 同一句话，换个读者再检查</b><br />报价发给贺旭没问题；文字不变，改成「经贺旭转给袁工」就会被拦下。<br /><br />
+      <div align="center"><img src="docs/media/check-by-reader.gif" width="100%" alt="同一段报价，发给贺旭通过，经贺旭转给袁工被拦截" /></div>
+    </td>
+    <td width="50%" valign="top">
+      <b>2. 采用改法，再查一遍</b><br />标出有问题的文字，给出原话依据和改法，采用后重新检查。<br /><br />
+      <div align="center"><img src="docs/media/adopt-fix.gif" width="100%" alt="公司名被拦截，采用改法后检查通过" /></div>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>3. AI 起草，自动把关</b><br />写下沟通目的，AI 按去向起草，并自动检查一遍。<br /><br />
+      <div align="center"><img src="docs/media/ai-draft.gif" width="100%" alt="填写沟通目的后生成草稿并自动检查" /></div>
+    </td>
+    <td width="50%" valign="top">
+      <b>4. 每条结论都能找到原话</b><br />点出处看是谁、什么时候说的，再跳到录音转写里的那一句。<br /><br />
+      <div align="center"><img src="docs/media/trace-source.gif" width="100%" alt="点击出处查看原话并定位到录音转写" /></div>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>5. 问资料，回答带出处</b><br />「6.8 万还能报吗？」要同时看项目卡、录音和便签。点数字核对原话。<br /><br />
+      <div align="center"><img src="docs/media/ask-materials.gif" width="100%" alt="提问报价，回答附带可点击的原话编号" /></div>
+    </td>
+    <td width="50%" valign="top">
+      <b>6. 手机上发张截图，问怎么回</b><br />图片内容单独标注，和原始资料分开；识别出的文字附在下面供核对。<br /><br />
+      <div align="center"><img src="docs/media/mobile-image.gif" width="230" alt="手机端上传微信截图并询问如何回复" /></div>
+    </td>
+  </tr>
+</table>
 
-<img src="docs/media/check-by-reader.gif" width="560" alt="同一段报价，发给贺旭通过，经贺旭转给袁工被拦截" />
+### 飞书
 
-### 2. 采用改法，再查一遍
+和网页共用同一套能力，回答附原话依据，默认折叠。配置方法见[飞书机器人](#飞书机器人)。
 
-标出有问题的文字，给出原话依据和改法。采用后重新检查，确认没有问题。
-
-<img src="docs/media/adopt-fix.gif" width="560" alt="公司名被拦截，采用改法后检查通过" />
-
-### 3. AI 起草，自动把关
-
-写下沟通目的，AI 按去向起草，并自动检查一遍。
-
-<img src="docs/media/ai-draft.gif" width="560" alt="填写沟通目的后生成草稿并自动检查" />
-
-### 4. 每条结论都能找到原话
-
-点出处看是谁、什么时候说的，再跳到录音转写里的那一句。
-
-<img src="docs/media/trace-source.gif" width="800" alt="点击出处查看原话并定位到录音转写" />
-
-### 5. 问资料，回答带出处
-
-「6.8 万还能报吗？」要同时看旧项目卡、录音和便签。点数字可以核对原话，没有依据时会直接说明。
-
-<img src="docs/media/ask-materials.gif" width="600" alt="提问报价，回答附带可点击的原话编号" />
-
-### 6. 手机上发张截图，问怎么回
-
-图片内容单独标注，和原始资料分开；识别出的文字附在下面供核对。
-
-<img src="docs/media/mobile-image.gif" width="300" alt="手机端上传微信截图并询问如何回复" />
-
-### 7. 在飞书里直接用
-
-问答、附图、把关和起草都可以在飞书里完成，回答附原话。配置方法见[飞书机器人](#飞书机器人)。
-
-```text
-把关 经贺旭：这是沧汀做的望桐桥样例，请贺工转给袁工。
-起草 给贺旭：说明购机报价会单独发给他
-```
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>见袁工要注意什么</b><br />列出和业主沟通的红线，以及样页的交付时间。<br /><br />
+      <div align="center"><img src="docs/media/feishu-ask-yuan.png" width="100%" alt="飞书提问和袁工吃饭要注意什么" /></div>
+    </td>
+    <td width="50%" valign="top">
+      <b>见贺旭要注意什么</b><br />换一个人，回答就只剩和这个人有关的事。<br /><br />
+      <div align="center"><img src="docs/media/feishu-ask-hexu.png" width="100%" alt="飞书提问见贺旭要注意什么" /></div>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>发截图，问怎么回</b><br />第一行就是可以直接发的话。<br /><br />
+      <div align="center"><img src="docs/media/feishu-image-reply.png" width="100%" alt="飞书发送微信截图并询问如何回复" /></div>
+    </td>
+    <td width="50%" valign="top">
+      <b>发表格截图，核对出入</b><br />指出图里的 P08 和之前说的 7 号墩对不上。<br /><br />
+      <div align="center"><img src="docs/media/feishu-image-table.png" width="100%" alt="飞书发送索引表截图并核对" /></div>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>整理要问技术部的问题</b><br />从资料里整理出需要研发确认的几点。<br /><br />
+      <div align="center"><img src="docs/media/feishu-ask-tech.png" width="100%" alt="飞书整理发给技术部的问题" /></div>
+    </td>
+    <td width="50%" valign="top">
+      <b>发送前把关和起草</b><br />写明去向再发内容，三选一：经贺旭、给袁工、给贺旭。
+      <pre>把关 经贺旭：这是沧汀做的望桐桥
+样例，请贺工转给袁工。</pre>
+      <pre>起草 给贺旭：说明购机报价会单独
+发给他</pre>
+    </td>
+  </tr>
+</table>
 
 ## 怎么做到的
 
